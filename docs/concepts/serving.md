@@ -15,6 +15,8 @@ GitHub Pages semantics, so a site built for `https://<org>.github.io/<repo>/` se
 | `/<site>/a/b/`   | `a/b/index.html`                                                                             |
 | `/<site>/a/b`    | the object `a/b`; else 301 to `a/b/` when `a/b/index.html` exists; else `a/b.html`; else 404 |
 | anything missing | the site's own `404.html` with status 404; else a built-in 404 page                          |
+| `/_/healthz`     | 200 while the process is up; no sign-in                                                      |
+| `/_/readyz`      | 200 once the bucket answers; no sign-in                                                      |
 
 Requests other than `GET` and `HEAD` get a 405. A path with a `.` or `..` segment, a backslash or a control byte (NUL
 included, encoded or not) gets a 400 before it reaches the bucket. A site name must match `^[a-z0-9][a-z0-9._-]{0,99}$`,
@@ -41,28 +43,34 @@ that don't exist. A publish is visible within that window, and a stream of reque
 
 Everything except `/_/healthz`, `/_/readyz` and the two auth endpoints needs a session.
 
-1. A request without one is redirected to dex: the authorization code flow with PKCE, a `state` and a `nonce`. These
-   ride in a short-lived sealed cookie scoped to `/_/auth/callback`. Only navigations start a sign-in: `/_/sites.json`,
-   and any request a browser marks as something else (`Sec-Fetch-Mode` other than `navigate`: a fetch, an image, a
-   script), gets a 401. Otherwise each would start a sign-in of its own and overwrite the login cookie of the navigation
-   that is signing in.
-2. dex returns to `/_/auth/callback`. The server checks the state, redeems the code with the PKCE verifier, verifies the
-   ID token and its nonce, and checks `allowed_groups`.
+1. A request without one is redirected to the OIDC provider: the authorization code flow with PKCE, a `state` and a
+   `nonce`. These ride in a short-lived sealed cookie scoped to `/_/auth/callback`. Only navigations start a sign-in:
+   `/_/sites.json`, and any request a browser marks as something else (`Sec-Fetch-Mode` other than `navigate`: a fetch,
+   an image, a script), gets a 401. Otherwise each would start a sign-in of its own and overwrite the login cookie of
+   the navigation that is signing in.
+2. The provider returns to `/_/auth/callback`. The server checks the state, redeems the code with the PKCE verifier,
+   verifies the ID token and its nonce, and checks its `groups` claim against `--allowed-groups`.
 3. The session is an AES-GCM sealed cookie (`HttpOnly`, `Secure`, `SameSite=Lax`) carrying `sub`, `email`, the allowed
-   groups the user holds and an expiry. The sealing key is derived with HKDF from the dex client secret, so every
+   groups the user holds and an expiry. The sealing key is derived with HKDF from the OIDC client secret, so every
    replica shares it with no extra Secret, and rotating the client secret signs everyone out.
-4. After `--session-ttl` (an hour) the next request signs in again. dex's own session makes that silent.
+4. After `--session-ttl` (an hour) the next request signs in again. The provider's own session makes that silent.
 
 The return path is checked before every redirect: only same-origin paths survive, so `//evil.example.com` and
 `https://…` become `/`. `/_/auth/logout` clears the session.
 
-The client is the image's `DexClient`. dex-client-controller writes its `issuer`, `clientID` and `clientSecret` to the
-`tldr-dex-client` Secret, which the Deployment mounts at `/etc/tldr/oidc`.
+The server reads the OIDC client from three files in `--oidc-dir` (`/etc/tldr/oidc`): `issuer`, `clientID` and
+`clientSecret`. The chart mounts them from a Secret: the one dex-client-controller writes for the chart's `DexClient`,
+or your own (`server.oidc.secretName`). It requests the `openid`, `email`, `profile` and `groups` scopes, and the
+redirect URI is `--external-url` plus `/_/auth/callback`. An empty `--allowed-groups` admits every user the provider
+signs in.
+
+There is no unauthenticated mode in a cluster: without a readable client, `tldr serve` exits.
 
 ## Local runs
 
 ```sh
-go run ./cmd/tldr serve --bucket "file://$PWD/.build/bucket" --insecure-no-auth --listen 127.0.0.1:8080
+tldr serve --bucket "file://$PWD/.build/bucket" --insecure-no-auth --listen 127.0.0.1:8080
 ```
 
-`--insecure-no-auth` is for development only. The server refuses it on anything but a loopback listener.
+`--insecure-no-auth` is for development only. The server refuses it on anything but a loopback listener. Every flag is
+in the [CLI reference](../reference/cli.md#tldr-serve).

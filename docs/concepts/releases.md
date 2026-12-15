@@ -1,68 +1,114 @@
 # Releases & channels
 
-Every tag is immutable. By default clusters follow **releases** through the seed's semver range (the modules'
-`image.semver`, `<1.0.0 >=0.1.0`). A development cluster can follow the **edge** channel instead
-(`image.channel = "edge"`), every edge build or, with a pre-release bound such as `image.semver = "^0.2.0-0"`, every
-edge build up to the next breaking change.
+tldr ships on two channels. Every version tag is immutable; only the image's `latest` moves, to each new release.
 
-| The release workflow's push… | The publish job                                                                                                 |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| cuts no release              | builds `images/tldr` and `manifests/`, pushing each as `<next version>-edge.<yyyymmddhhmmss>.g<commit>`, signed |
-| cuts `vX.Y.Z`                | adds `vX.Y.Z` to the newest `X.Y.Z-edge.*` build of both, without rebuilding                                    |
+| Channel     | Cut by                        | Image tag                                | Chart version                           |
+| ----------- | ----------------------------- | ---------------------------------------- | --------------------------------------- |
+| **release** | merging the release-please PR | `vX.Y.Z`, and `latest`                   | `X.Y.Z`                                 |
+| **edge**    | every other push to `main`    | `vX.Y.Z-edge.<yyyymmddhhmmss>.g<commit>` | `X.Y.Z-edge.<yyyymmddhhmmss>.g<commit>` |
 
 ```mermaid
 flowchart LR
-  main["merge to main"] --> edge["X.Y.Z-edge.&lt;ts&gt;.g&lt;commit&gt;<br/>built + signed"]
-  main --> rp["release-please PR"] --> tag["vX.Y.Z cut"]
-  edge -- "promoted, not rebuilt" --> stable["vX.Y.Z"]
-  tag --> stable
-  stable -. "semver range admits it" .-> clusters["clusters"]
+  main["push to main"] --> rp{"release cut?"}
+  rp -- "no" --> edge["patchy: image<br/>vX.Y.Z-edge.&lt;ts&gt;.g&lt;sha&gt;"] --> echart["helm.yaml: chart<br/>X.Y.Z-edge.&lt;ts&gt;.g&lt;sha&gt;"]
+  rp -- "yes" --> gr["goreleaser: archives, cask,<br/>image vX.Y.Z + latest"] --> chart["helm.yaml: chart<br/>X.Y.Z"]
 ```
 
-An edge build is based on the **next** version, the open release PR's, so the order is consistent: `0.1.0` <
-`0.2.0-edge.*` < `0.2.0`. Edge builds are pre-releases, so a plain range such as the default `<1.0.0 >=0.1.0` never
-admits one. Before promoting, the release workflow checks that the newest edge build was built from a commit with the
-release commit's `manifests/` tree, so a release is exactly what edge clusters ran.
+## Releases
 
-Publishing is the release workflow's `publish` job, which runs github-workflows'
-[`patchy-publish`](https://oss.bitwisemedia.uk/github-workflows/actions/patchy-publish/) action after release-please.
-`patchy.yaml` holds only the `scan:` and `build:` blocks; `make build` builds the server image and packages the
-manifests without publishing either.
+[release-please](https://github.com/googleapis/release-please) keeps a release PR open from the Conventional Commit
+history. Merging it cuts `vX.Y.Z` and stamps the version into `helm/tldr/Chart.yaml` (both `version` and `appVersion`),
+and the org's reusable release workflow runs [GoReleaser](https://goreleaser.com) (`.goreleaser.yaml`) against a draft
+release. It publishes the release only once every step below has landed:
 
-## The server image
+- **Archives** for `linux`, `darwin` and `windows` × `amd64` and `arm64`, with `checksums.txt` and an SPDX SBOM per
+  archive. The darwin binaries are Developer ID-signed and notarized.
+- **A cosign bundle per binary**, `tldr_<os>_<arch>.sigstore.json`, signed keyless after notarization, so it verifies
+  against the binary that ships.
+- **The image**, `ghcr.io/bitwise-media-group/tldr:vX.Y.Z` and `:latest`: a `linux/amd64` + `linux/arm64` manifest on
+  distroless static, running as `nonroot` (65532). Nothing is compiled in Docker; the Dockerfile copies in the binary
+  GoReleaser built.
+- **Build-provenance attestations** over every file in `checksums.txt` and over the image digest.
+- **The Homebrew cask**, as a pull request to
+  [bitwise-media-group/homebrew-tap](https://github.com/bitwise-media-group/homebrew-tap), merged only after the release
+  is published, so the tap never points at assets that don't exist yet.
 
-The manifests follow the newest **stable** server image through their own `tldr-image` input provider
-(`<1.0.0 >=0.1.0`), whichever manifests channel a cluster follows. A release promotes both together, so a release of the
-manifests and the server it runs are cut from the same commit; an edge cluster runs edge manifests with the newest
-released server.
+Then this repository's `helm` job packages `helm/tldr` at the release tag and pushes it to
+`oci://ghcr.io/bitwise-media-group/tldr/charts/tldr`, signed and attested. The chart's default image tag is
+`v<appVersion>`, so chart `X.Y.Z` runs image `vX.Y.Z`.
 
-## Signing
+## Edge builds
 
-Signing is keyless. The Fulcio certificate subject is this repository's release workflow on `main`, which is what the
-seed's `OCIRepository` verify block (the modules' `signed_identity_subject`) matches on every cluster, and what the
-image's own `verify-tldr-signature` policy holds the server image to (`TLDR_IMAGE_SUBJECT`):
+A push to `main` that cuts no release publishes an edge build instead, through the org's
+[`patchy-publish`](https://oss.bitwisemedia.uk/github-workflows/actions/patchy-publish/) action and `patchy.yaml`:
+`mise run images-context` cross-compiles the binary into `dist/images/`, stamped with the edge version, and patchy
+builds the same Dockerfile, scans it with grype (failing on fixable high and critical findings), pushes it and signs it.
+The `edge-chart` job then publishes the chart at the same version, so its default image tag names that image.
 
-```text
-https://github.com/bitwise-media-group/technical-docs-app-manifests/.github/workflows/release.yaml@refs/heads/main
-```
+An edge version is based on the **next** version, the open release PR's, so versions sort the way they were built:
+`0.1.0` < `0.2.0-edge.*` < `0.2.0`. Edge builds are pre-releases: a plain range such as `>=0.1.0 <1.0.0` never admits
+one, and a pre-release range such as `>=0.1.0-0 <1.0.0-0` admits both channels. Edge builds publish no archives and no
+cask.
 
-Edge builds and releases carry the same signature, because a release is a promoted edge build. cosign v3 stores the
-signature as a sigstore bundle through the OCI referrers API. Setting the `SIGNING_KMS_KEY` org variable switches
-signing to a KMS key, which both the seed and the image policy then verify against on keyed clusters.
+Releases are rebuilt by GoReleaser, not promoted from edge.
 
-## Registries
+## Verifying
 
-The registries come from org variables and are never committed; the publish job masks their URLs in its logs.
+Every image and chart is signed keyless through GitHub Actions OIDC; cosign v3 stores each signature as a sigstore
+bundle through the OCI referrers API. The certificate identity names the workflow that signed it:
 
-- **GAR**: `GOOGLE_PLATFORM_REGISTRY`, `GOOGLE_WORKLOAD_IDENTITY_PROVIDER` and `GOOGLE_MANIFEST_PUBLISHER_SA`. The
-  service account is this repository's own publisher, set as a repository variable that shadows the org one.
-  Authentication is Workload Identity Federation.
-- **ECR**: `AWS_PLATFORM_REGISTRY`, `AWS_MANIFEST_PUBLISHER_ROLE` and `AWS_REGION`. The role is the artifact-store
-  module's `manifest_publishers["technical-docs-app-manifests"]`, which must be path-scoped to both `manifests/tldr` and
-  `images/tldr` so this repository can push its server image and can never overwrite the platform. ECR is skipped while
-  `AWS_PLATFORM_REGISTRY` is unset.
+| Artifact      | Signed by                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| release image | `https://github.com/bitwise-media-group/github-workflows/…` (the org reusable release workflow) |
+| edge image    | `https://github.com/bitwise-media-group/tldr/.github/workflows/release.yaml@refs/heads/main`    |
+| chart (both)  | `https://github.com/bitwise-media-group/tldr/.github/workflows/helm.yaml@refs/heads/main`       |
+
+=== "Release image"
+
+    ```sh
+    cosign verify ghcr.io/bitwise-media-group/tldr:vX.Y.Z \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      --certificate-identity-regexp '^https://github.com/bitwise-media-group/github-workflows/' \
+      --certificate-github-workflow-repository bitwise-media-group/tldr
+
+    gh attestation verify oci://ghcr.io/bitwise-media-group/tldr:vX.Y.Z --owner bitwise-media-group
+    ```
+
+    The reusable workflow signs for every repository that calls it, so
+    `--certificate-github-workflow-repository` is what pins the signature to this one.
+
+=== "Edge image"
+
+    ```sh
+    cosign verify ghcr.io/bitwise-media-group/tldr:vX.Y.Z-edge.<ts>.g<sha> \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      --certificate-identity https://github.com/bitwise-media-group/tldr/.github/workflows/release.yaml@refs/heads/main
+    ```
+
+=== "Chart"
+
+    ```sh
+    cosign verify ghcr.io/bitwise-media-group/tldr/charts/tldr:X.Y.Z \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      --certificate-identity-regexp '^https://github.com/bitwise-media-group/tldr/\.github/workflows/helm\.yaml@'
+
+    gh attestation verify oci://ghcr.io/bitwise-media-group/tldr/charts/tldr:X.Y.Z --owner bitwise-media-group
+    ```
+
+=== "Release archives"
+
+    ```sh
+    gh attestation verify tldr_X.Y.Z_linux_amd64.tar.gz --owner bitwise-media-group
+    cosign verify-blob tldr --bundle tldr_linux_amd64.sigstore.json \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      --certificate-identity-regexp '^https://github.com/bitwise-media-group/github-workflows/' \
+      --certificate-github-workflow-repository bitwise-media-group/tldr
+    ```
+
+A cluster admission policy (Kyverno, sigstore policy-controller) or a Flux `OCIRepository` `verify` block holds the
+image and chart to the same identities. A cluster that follows both channels trusts both image identities.
 
 ## This site
 
-The release workflow also publishes this documentation site to GitHub Pages, built at the release tag. CI builds it on
+The release workflow's docs job builds this site at each release tag and publishes it to GitHub Pages; CI builds it on
 every pull request. See [Working on the docs](../reference/docs.md).

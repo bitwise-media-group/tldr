@@ -1,20 +1,19 @@
 # Copyright 2026 BitWise Media Group Ltd
 # SPDX-License-Identifier: MIT
 
-# technical-docs-app-manifests documentation — Zensical configuration
+# tldr documentation — Zensical configuration
 # https://zensical.org/docs/setup/basics/
 #
 # Same shape and look as the flux-containers site (the parent BitWise Media
 # Group palette, terracotta on cream, see docs/stylesheets/extra.css). The
-# module reference pages embed the modules' own README.md files (terraform-docs
-# owns their input/output tables), so the site and the module docs never drift.
+# landing page is overrides/home.html.
 
 [project]
-site_name = "technical-docs-app-manifests"
-site_description = "tldr, the private documentation host for the platform clusters: every project's docs site served from a bucket behind a dex sign-in, with a generated index, atomic publishes and pruned deploys - a server image, a cosign-signed application image, and the per-cloud modules that install it."
-site_url = "https://oss.bitwisemedia.uk/technical-docs-app-manifests/"
-repo_url = "https://github.com/bitwise-media-group/technical-docs-app-manifests"
-repo_name = "bitwise-media-group/technical-docs-app-manifests"
+site_name = "tldr"
+site_description = "tldr, a private documentation host: every project's static docs site served from a GCS or S3 bucket with GitHub Pages semantics behind an OIDC sign-in, with a generated index, atomic publishes and pruned deploys. One Go binary for the server and the publishing CLI, a signed container image and a Helm chart."
+site_url = "https://oss.bitwisemedia.uk/tldr/"
+repo_url = "https://github.com/bitwise-media-group/tldr"
+repo_name = "bitwise-media-group/tldr"
 # The `#__consent` link re-opens the cookie consent dialog so visitors can
 # change their choice at any time (see [project.extra.consent] below).
 copyright = '© 2026 BitWise Media Group Ltd — <a href="#__consent">Change cookie settings</a>'
@@ -27,22 +26,19 @@ nav = [
   { "Home" = "index.md" },
   { "Getting started" = [
     { "Overview" = "getting-started/index.md" },
-    { "Installing tldr" = "getting-started/installing.md" },
+    { "Install the CLI" = "getting-started/install.md" },
+    { "Deploy with Helm" = "getting-started/helm.md" },
+    { "Publish a site" = "getting-started/publish.md" },
   ] },
   { "How it works" = [
-    { "The seed contract" = "concepts/seed-contract.md" },
-    { "What the image deploys" = "concepts/deploys.md" },
     { "Serving & sign-in" = "concepts/serving.md" },
     { "Publishing & cleanup" = "concepts/publishing.md" },
     { "Releases & channels" = "concepts/releases.md" },
   ] },
-  { "Modules" = [
-    { "aws" = "reference/modules/aws.md" },
-    { "google" = "reference/modules/google.md" },
-  ] },
   { "Reference" = [
-    { "Variables & inputs" = "reference/variables.md" },
-    { "Tasks & validation" = "reference/tasks.md" },
+    { "CLI" = "reference/cli.md" },
+    { "Helm chart values" = "reference/helm-values.md" },
+    { "Tasks" = "reference/tasks.md" },
     { "Working on the docs" = "reference/docs.md" },
   ] },
 ]
@@ -99,7 +95,7 @@ scope = "/"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
-link = "https://github.com/bitwise-media-group/technical-docs-app-manifests"
+link = "https://github.com/bitwise-media-group/tldr"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/youtube"
@@ -149,9 +145,9 @@ github = "GitHub"
 # Markdown extensions. Declaring this section replaces Zensical's built-in
 # defaults wholesale, so the block below mirrors them verbatim and adds
 # pymdownx.snippets, which lets pages include other files with the
-# `--8<-- "path"` marker. base_path also lists the repo root, so the module
-# reference pages embed modules/*/README.md, and the tasks page tasks.toml,
-# instead of copies that drift with every change.
+# `--8<-- "path"` marker. base_path also lists the repo root, so the reference
+# pages embed helm/tldr/values.yaml and tasks.toml instead of copies that
+# drift with every change.
 # https://zensical.org/docs/setup/extensions/
 [project.markdown_extensions.abbr]
 

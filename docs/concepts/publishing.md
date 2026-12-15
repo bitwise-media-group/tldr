@@ -26,11 +26,13 @@ A single object write is atomic on GCS and S3, so readers move from the old depl
 upload fails part-way, the old deploy stays live and the partial one is left for cleanup.
 
 `--bucket` takes `gs://<bucket>` (Application Default Credentials), `s3://<bucket>?region=<region>` (the default AWS
-chain) or `file:///<dir>` (local). The caller needs write access: the module's `publishers`.
+chain) or `file:///<dir>` (local). The caller needs to list the bucket and write objects, but never to delete them.
 
 ## Cleanup
 
-The `tldr-cleanup` CronJob runs `tldr cleanup` on `cleanup.schedule` (`17 3 * * *`).
+The chart's CronJob (`tldr-cleanup` for a release named `tldr`) runs `tldr cleanup` on `cleanup.schedule`
+(`17 3 * * *`), with `--keep` from `cleanup.keep`. Other flags go in `cleanup.extraArgs`; set `cleanup.enabled=false` to
+prune some other way.
 
 - **A site with a `site.json`** keeps its live deploy and the newest `--keep` (3) others, as rollback targets. Older
   deploys are deleted once they're `--min-age` (an hour) old.
@@ -48,11 +50,14 @@ Point `site.json` at an older deploy. Cleanup always keeps the live deploy, what
 ```sh
 gcloud storage cat gs://<bucket>/sites/<site>/site.json          # the live deploy
 gcloud storage ls gs://<bucket>/sites/<site>/deploys/            # the kept ones
+
+aws s3 cp s3://<bucket>/sites/<site>/site.json -                 # the same on S3
+aws s3 ls s3://<bucket>/sites/<site>/deploys/
 ```
 
 Edit `deploy` and write it back. The servers pick it up within the pointer TTL.
 
 ## Versioning
 
-The modules create the bucket versioned, with noncurrent versions expiring after 7 days. An overwritten `site.json` or a
-pruned deploy can be restored for a week; after that the lifecycle rule removes it.
+tldr never needs bucket versioning, but it is worth turning on, with a lifecycle rule that expires noncurrent versions
+after a week or so. An overwritten `site.json` or a pruned deploy can then be restored until the rule removes it.

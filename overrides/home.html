@@ -3,19 +3,14 @@
  SPDX-License-Identifier: MIT
 -->
 
-{#- overrides/home.html — custom landing for the technical-docs-app-manifests docs, on the flux-containers landing's layout
-(hero, terminal showcase, marquee, connected feature grid, cards, steps) in the parent BitWise Media Group palette via
-the scheme-scoped --bw-* tokens in docs/stylesheets/extra.css. Injected full-bleed between the header and the page body
-via the `tabs` block; the article `content` block is emptied, index.md sets `hide: [navigation, toc]`, and extra.css
-drops the empty .md-content on this page.
-
-The module cards and count are read from the "Modules" nav section, each card's blurb from that page's `description`
-front matter — so adding a module to zensical.toml is all the landing needs. -#}
+{#- overrides/home.html — custom landing for the tldr docs, on the flux-containers landing's layout (hero, terminal
+showcase, marquee, connected feature grid, cards, steps) in the parent BitWise Media Group palette via the scheme-scoped
+--bw-* tokens in docs/stylesheets/extra.css. Injected full-bleed between the header and the page body via the `tabs`
+block; the article `content` block is emptied, index.md sets `hide: [navigation, toc]`, and extra.css drops the empty
+.md-content on this page. Everything below is plain HTML: no section is generated from the nav. -#}
 {% extends "main.html" %}
 {% block tabs %}
 {{ super() }}
-{%- set pam_section = nav.items | selectattr("title", "equalto", "Modules") | first -%}
-{%- set pam_modules = pam_section.children | list %}
 <div class="pam">
     <!-- HERO -->
     <header class="pam-hero">
@@ -26,18 +21,17 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
             <div class="pam-kicker"><span class="pam-dot"></span>// Private documentation hosting</div>
             <h1 class="pam-title">Every docs site.<br /><em>One sign-in.</em></h1>
             <p class="pam-lede">
-                <code>tldr</code> serves every project's documentation site from a bucket, behind dex, with GitHub
-                Pages paths and an index generated at <code>/</code>. Publishes are atomic, old deploys are pruned,
-                and one per-cloud terraform module installs the lot: the bucket, its grants and the signed
-                <code>manifests/tldr</code> image.
+                <code>tldr</code> serves every project's documentation site from a GCS or S3 bucket, behind an
+                OIDC sign-in, with GitHub Pages paths and an index generated at <code>/</code>. Publishes are atomic,
+                old deploys are pruned, and one Helm chart installs the server and its cleanup job.
             </p>
             <div class="pam-term">
                 <div class="pam-term__bar">
-                    <span class="pam-dots"><i></i><i></i><i></i></span><span>zsh — technical-docs-app-manifests</span>
+                    <span class="pam-dots"><i></i><i></i><i></i></span><span>zsh — tldr</span>
                 </div>
                 <div class="pam-copy">
                     <span class="pam-p">$</span>
-                    <code>make test</code>
+                    <code>brew install --cask bitwise-media-group/tap/tldr</code>
                     <div class="md-code__nav">
                         <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
                             aria-label="Copy to clipboard"></button>
@@ -45,7 +39,7 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
                 </div>
                 <div class="pam-copy">
                     <span class="pam-p">$</span>
-                    <code>tldr publish --bucket gs://ci-tldr --site my-repo --dir site</code>
+                    <code>helm install tldr oci://ghcr.io/bitwise-media-group/tldr/charts/tldr -f values.yaml</code>
                     <div class="md-code__nav">
                         <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
                             aria-label="Copy to clipboard"></button>
@@ -53,7 +47,7 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
                 </div>
                 <div class="pam-copy">
                     <span class="pam-p">$</span>
-                    <code>make serve</code>
+                    <code>tldr publish --bucket gs://my-docs --site my-repo --dir site</code>
                     <div class="md-code__nav">
                         <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
                             aria-label="Copy to clipboard"></button>
@@ -61,15 +55,15 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
                 </div>
             </div>
             <div class="pam-cta">
-                <a class="pam-btn pam-btn--primary" href="{{ 'getting-started/installing/' | url }}">
-                    Install tldr
+                <a class="pam-btn pam-btn--primary" href="{{ 'getting-started/helm/' | url }}">
+                    Deploy with Helm
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M5 12h14" />
                         <path d="m12 5 7 7-7 7" />
                     </svg>
                 </a>
-                <a class="pam-btn pam-btn--secondary" href="{{ 'concepts/seed-contract/' | url }}">The seed contract</a>
+                <a class="pam-btn pam-btn--secondary" href="{{ 'getting-started/install/' | url }}">Install the CLI</a>
                 <a class="pam-btn pam-btn--ghost" href="{{ config.repo_url }}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -88,51 +82,51 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
         <div class="pam-shot__frame">
             <div class="pam-shot__bar">
                 <span class="pam-dots"><i></i><i></i><i></i></span>
-                <span class="pam-title-sm">technical-docs-app-manifests · make test</span>
+                <span class="pam-title-sm">tldr · make ci</span>
                 <span class="pam-live">● ci</span>
             </div>
             <div class="pam-panes">
                 <div class="pam-pane">
-                    <div class="pam-pane__head"><b>1</b><span>tldr.tf</span></div>
+                    <div class="pam-pane__head"><b>1</b><span>values.yaml</span></div>
                     <div class="pam-pane__body pam-toml">
-                        <div><span class="s">module</span> <span class="v">"tldr"</span> {</div>
-                        <div>&nbsp;&nbsp;<span class="k">source</span> = <span class="v">"…//modules/aws?ref=vX.Y.Z"</span></div>
-                        <div>&nbsp;</div>
-                        <div>&nbsp;&nbsp;<span class="k">cluster</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="v">…outputs.application_target</span></div>
-                        <div>&nbsp;&nbsp;<span class="k">host</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="v">"oss"</span></div>
-                        <div>&nbsp;&nbsp;<span class="k">publishers</span>&nbsp;&nbsp;= [<span class="v">"arn:aws:iam::…:role/docs"</span>]</div>
-                        <div>}</div>
-                        <div class="pam-pane__sep"><span class="c"># then: https://oss.&lt;domain&gt;/</span></div>
+                        <div><span class="k">bucket</span>: <span class="v">gs://my-docs</span></div>
+                        <div><span class="s">server</span>:</div>
+                        <div>&nbsp;&nbsp;<span class="k">externalURL</span>: <span class="v">https://docs.example.com</span></div>
+                        <div>&nbsp;&nbsp;<span class="k">allowedGroups</span>: [<span class="v">engineering</span>]</div>
+                        <div><span class="s">dexClient</span>:</div>
+                        <div>&nbsp;&nbsp;<span class="k">enabled</span>: <span class="v">true</span></div>
+                        <div><span class="s">httpRoute</span>:</div>
+                        <div>&nbsp;&nbsp;<span class="k">enabled</span>: <span class="v">true</span></div>
+                        <div class="pam-pane__sep"><span class="c"># then: https://docs.example.com/</span></div>
                     </div>
                 </div>
                 <div class="pam-pane">
-                    <div class="pam-pane__head"><b>2</b><span>make test</span></div>
+                    <div class="pam-pane__head"><b>2</b><span>make ci</span></div>
                     <div class="pam-pane__body">
-                        <div class="pam-dim">$ make test <span class="pam-blink"></span></div>
+                        <div class="pam-dim">$ make ci <span class="pam-blink"></span></div>
                         <div class="pam-run"><span class="t">go</span><span class="d">resolver · auth · publish · cleanup, -race</span><span class="ok">✓</span></div>
-                        <div class="pam-run"><span class="t">build</span><span class="d">{aws,google} × {keyless,keyed}</span><span class="ok">✓</span></div>
-                        <div class="pam-run"><span class="t">subst</span><span class="d">cluster-vars + tldr-vars, strict, null-guarded</span><span class="ok">✓</span></div>
-                        <div class="pam-run"><span class="t">guard</span><span class="d">own image only · route = dex redirect</span><span class="ok">✓</span></div>
-                        <div class="pam-run"><span class="t">schema</span><span class="d">kubeconform · Flux + vendored CRDs</span><span class="ok">✓</span></div>
-                        <div class="pam-run"><span class="t">tf</span><span class="d">terraform test · aws · google</span><span class="ok">✓</span></div>
-                        <div class="pam-pane__sep pam-ok">→ merge, and release.yaml signs it keylessly</div>
+                        <div class="pam-run"><span class="t">goos</span><span class="d">compile · linux · darwin · windows</span><span class="ok">✓</span></div>
+                        <div class="pam-run"><span class="t">chart</span><span class="d">helm lint --strict · every option rendered</span><span class="ok">✓</span></div>
+                        <div class="pam-run"><span class="t">scan</span><span class="d">kubescape · hadolint · grype</span><span class="ok">✓</span></div>
+                        <div class="pam-run"><span class="t">lint</span><span class="d">golangci-lint · govulncheck · zizmor</span><span class="ok">✓</span></div>
+                        <div class="pam-pane__sep pam-ok">→ merge, and the release is signed keylessly</div>
                     </div>
                 </div>
             </div>
         </div>
         <p class="pam-shot__cap">
-            One <b>module call</b> creates the bucket and seeds the image; the <b>tests</b> prove the server and every
-            tree it ships before a release reaches a cluster.
+            One <b>values file</b> points the chart at a bucket and an OIDC client; the <b>tests</b> prove the server
+            and every chart combination before a release is cut.
         </p>
     </section>
 
     <!-- MARQUEE -->
-    {#- What the image puts on a cluster. Rendered twice so the translateX(-50%) scroll loops seamlessly; aria-hidden
+    {#- What the chart can put on a cluster. Rendered twice so the translateX(-50%) scroll loops seamlessly; aria-hidden
     because it is decorative and would otherwise be announced twice. -#}
     {%- set pam_objects = [
-        "Namespace/tldr", "Deployment/tldr", "HTTPRoute/tldr", "DexClient/tldr", "CronJob/tldr-cleanup",
-        "ResourceSet/tldr-manifests", "Kustomization/tldr", "ResourceSetInputProvider/tldr-image",
-        "ImageValidatingPolicy/verify-tldr-signature", "PolicyException/tldr-images",
+        "Deployment/tldr", "Service/tldr", "PodDisruptionBudget/tldr", "CronJob/tldr-cleanup",
+        "ServiceAccount/tldr", "ServiceAccount/tldr-cleanup", "HTTPRoute/tldr", "Ingress/tldr", "DexClient/tldr",
+        "HealthCheckPolicy/tldr", "CiliumNetworkPolicy/tldr-ingress",
     ] %}
     <div class="pam-marquee" aria-hidden="true">
         <div class="pam-marquee__track">
@@ -143,18 +137,18 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
     <!-- STATS -->
     <section class="pam-stats-wrap">
         <div class="pam-stats">
-            <div class="pam-stat"><b>2</b><small>signed artifacts</small></div>
-            <div class="pam-stat"><b>2</b><small>clouds · EKS + GKE</small></div>
-            <div class="pam-stat"><b>{{ pam_modules | length }}</b><small>terraform modules</small></div>
+            <div class="pam-stat"><b>6</b><small>CLI platforms</small></div>
+            <div class="pam-stat"><b>2</b><small>buckets · GCS + S3</small></div>
+            <div class="pam-stat"><b>1</b><small>Helm chart</small></div>
             <div class="pam-stat"><b class="pam-ink">1</b><small>sign-in for every site</small></div>
         </div>
     </section>
 
-    <!-- WHAT THE IMAGE GIVES A CLUSTER -->
+    <!-- WHAT A CLUSTER GETS -->
     <section class="pam-section">
-        <h2 class="pam-eyebrow">// AN APPLICATION, NOT A PLATFORM COMPONENT</h2>
-        <p class="pam-lead">The platform provides dex, the gateway and the signature policy. The server, its bucket and
-            its sign-in are this image's alone.</p>
+        <h2 class="pam-eyebrow">// GITHUB PAGES, BEHIND A SIGN-IN</h2>
+        <p class="pam-lead">Bring a bucket and an OIDC client. The server, its sign-in and its housekeeping are one
+            binary and one chart.</p>
         <div class="pam-conn pam-grid-3">
             <div class="pam-feat">
                 <div class="pam-glyph" style="background: var(--bw-orange)">
@@ -213,10 +207,10 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
                         <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                     </svg>
                 </div>
-                <h3>Behind dex, fail closed</h3>
+                <h3>Behind OIDC, fail closed</h3>
                 <p>
-                    OIDC with PKCE and a sealed, stateless session cookie. The seed depends on dex, so a cluster
-                    without it never serves the docs at all.
+                    The code flow with PKCE and a sealed, stateless session cookie, against dex or any provider. The
+                    only unauthenticated mode is a loopback listener.
                 </p>
             </div>
             <div class="pam-feat">
@@ -244,29 +238,37 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
                 </div>
                 <h3>Signed and verified</h3>
                 <p>
-                    The image's own policy verifies the server against this repository's signature and everything else
-                    against the platform's: one policy per image, no gaps.
+                    Every binary, image and chart is cosign-signed keylessly and provenance-attested; the darwin
+                    binaries are notarized too.
                 </p>
             </div>
         </div>
     </section>
 
-    <!-- MODULES -->
+    <!-- WHAT SHIPS -->
     <section class="pam-section">
-        <h2 class="pam-eyebrow">// THE INSTALLERS</h2>
-        <p class="pam-lead">One module call against a cluster's <code>application_target</code>, from any root.</p>
+        <h2 class="pam-eyebrow">// WHAT SHIPS</h2>
+        <p class="pam-lead">One binary, cut by release-please and published by GoReleaser.</p>
         <div class="pam-card-grid">
-            {% for m in pam_modules %}
-            <a class="pam-card" href="{{ m.url | url }}">
-                <span class="pam-card__name">{{ m.title }}</span>
-                <p>{{ m.meta.description if m.meta and m.meta.description else "" }}</p>
-                <code>modules/{{ m.title }}</code>
+            <a class="pam-card" href="{{ 'getting-started/install/' | url }}">
+                <span class="pam-card__name">cli</span>
+                <p>Archives for linux, darwin and windows on amd64 and arm64, and a Homebrew cask.</p>
+                <code>bitwise-media-group/tap/tldr</code>
             </a>
-            {% endfor %}
-            <a class="pam-card pam-card--common" href="{{ 'reference/variables/' | url }}">
-                <span class="pam-card__name">tldr-vars</span>
-                <p>The application's own substitution ConfigMap, and the platform keys the image reads beside it.</p>
-                <code>reference/variables</code>
+            <a class="pam-card" href="{{ 'concepts/releases/' | url }}">
+                <span class="pam-card__name">image</span>
+                <p>Distroless static, non-root, multi-arch. Releases and edge builds, both signed.</p>
+                <code>ghcr.io/bitwise-media-group/tldr</code>
+            </a>
+            <a class="pam-card" href="{{ 'getting-started/helm/' | url }}">
+                <span class="pam-card__name">chart</span>
+                <p>The server, its route, the cleanup CronJob, and optional dex, GKE and Cilium extras.</p>
+                <code>tldr/charts/tldr</code>
+            </a>
+            <a class="pam-card pam-card--common" href="https://github.com/bitwise-media-group/technical-docs-app-manifests">
+                <span class="pam-card__name">in production</span>
+                <p>How BitWise Media Group runs it: Flux, this chart, and per-cloud terraform for the bucket.</p>
+                <code>technical-docs-app-manifests</code>
             </a>
         </div>
     </section>
@@ -286,19 +288,19 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
             </div>
             <div class="pam-cmdcard__list">
                 <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make test</code><span class="cmt"># go test, render + schema-validate, terraform test</span>
+                    <code><span class="p">$</span> make test</code><span class="cmt"># go test -race, then every chart render</span>
                 </div>
                 <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make test-manifests</code><span class="cmt"># the render + substitution + kubeconform harness</span>
+                    <code><span class="p">$</span> make test-chart</code><span class="cmt"># helm lint --strict + template each option</span>
                 </div>
                 <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make test-modules</code><span class="cmt"># terraform test, mocked providers</span>
+                    <code><span class="p">$</span> make lint</code><span class="cmt"># license, go, containers, helm, shell, workflows, prose</span>
                 </div>
                 <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make lint</code><span class="cmt"># license, go, prose, shell, workflows, kubescape</span>
+                    <code><span class="p">$</span> make snapshot</code><span class="cmt"># goreleaser: every archive + image, no publish</span>
                 </div>
                 <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make pr</code><span class="cmt"># fmt + lint + test + docs build</span>
+                    <code><span class="p">$</span> make pr</code><span class="cmt"># tidy + fmt + lint + test + build + docs build</span>
                 </div>
                 <div class="pam-cmdrow">
                     <code><span class="p">$</span> make serve</code><span class="cmt"># preview this site on localhost:8008</span>
@@ -309,15 +311,15 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
 
     <!-- THREE STEPS -->
     <section class="pam-section pam-section--last">
-        <h2 class="pam-eyebrow">// FROM MODULE CALL TO RUNNING APPLICATION</h2>
+        <h2 class="pam-eyebrow">// FROM BUCKET TO PUBLISHED SITE</h2>
         <div class="pam-conn pam-steps">
             <div class="pam-step">
                 <div class="pam-step__body">
                     <div class="pam-step__num">01</div>
-                    <h3>Seed</h3>
-                    <p>Apply <code>module "tldr"</code> against the cluster's <code>application_target</code>: the
-                        bucket, its grants, the seed and <code>tldr-vars</code>.</p>
-                    <a class="pam-step__alt" href="{{ 'getting-started/installing/' | url }}">Installing tldr
+                    <h3>Install</h3>
+                    <p>Put the <code>tldr</code> CLI wherever sites are built: a workstation, or a CI runner from the
+                        release archives.</p>
+                    <a class="pam-step__alt" href="{{ 'getting-started/install/' | url }}">Install the CLI
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M5 12h14" />
@@ -327,7 +329,7 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
                 </div>
                 <div class="pam-cmd">
                     <span class="pam-p">$</span>
-                    <code>terraform apply</code>
+                    <code>brew install --cask bitwise-media-group/tap/tldr</code>
                     <div class="md-code__nav">
                         <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
                             aria-label="Copy to clipboard"></button>
@@ -337,10 +339,10 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
             <div class="pam-step">
                 <div class="pam-step__body">
                     <div class="pam-step__num">02</div>
-                    <h3>Reconcile</h3>
-                    <p>Flux resolves the newest build in range and applies it. Terraform keeps the range, gates,
-                        verify identity and interval; the image keeps everything it deploys.</p>
-                    <a class="pam-step__alt" href="{{ 'concepts/seed-contract/' | url }}">The seed contract
+                    <h3>Deploy</h3>
+                    <p>Point the chart at a bucket and an OIDC client. Two replicas of <code>tldr serve</code> come up
+                        behind your route, with the cleanup job beside them.</p>
+                    <a class="pam-step__alt" href="{{ 'getting-started/helm/' | url }}">Deploy with Helm
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M5 12h14" />
@@ -350,7 +352,7 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
                 </div>
                 <div class="pam-cmd">
                     <span class="pam-p">$</span>
-                    <code>flux get kustomizations tldr</code>
+                    <code>helm install tldr oci://ghcr.io/bitwise-media-group/tldr/charts/tldr</code>
                     <div class="md-code__nav">
                         <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
                             aria-label="Copy to clipboard"></button>
@@ -363,7 +365,7 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
                     <h3>Publish</h3>
                     <p>CI builds a site and runs <code>tldr publish</code> with its own identity; the index shows it
                         within thirty seconds.</p>
-                    <a class="pam-step__alt" href="{{ 'concepts/publishing/' | url }}">Publishing &amp; cleanup
+                    <a class="pam-step__alt" href="{{ 'getting-started/publish/' | url }}">Publish a site
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M5 12h14" />
@@ -373,7 +375,7 @@ front matter — so adding a module to zensical.toml is all the landing needs. -
                 </div>
                 <div class="pam-cmd">
                     <span class="pam-p">$</span>
-                    <code>tldr publish --site my-repo --dir site</code>
+                    <code>tldr publish --bucket gs://my-docs --site my-repo</code>
                     <div class="md-code__nav">
                         <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
                             aria-label="Copy to clipboard"></button>

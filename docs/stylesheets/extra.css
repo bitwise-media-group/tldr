@@ -4,7 +4,7 @@
  */
 
 /* ============================================================
-   technical-docs-app-manifests docs — the parent BitWise Media Group theme for Zensical / Material
+   tldr docs — the parent BitWise Media Group theme for Zensical / Material
    Terracotta orange (#D96C36, the logo colour) on warm cream / stone neutrals,
    warm charcoal in dark mode — the same tokens as the org site
    (bitwise-media-group.github.io docs/stylesheets/extra.css) and the
@@ -64,7 +64,7 @@
     0 12px 32px rgba(50, 41, 32, 0.12), 0 4px 8px rgba(50, 41, 32, 0.06);
   --bw-glow: 0 8px 22px rgba(217, 108, 54, 0.3);
 
-  /* technical-docs-app-manifests additions */
+  /* tldr additions */
   --pam-ink: #a1471f; /* accent as TEXT — legible on cream */
   --pam-code: #f6efe6; /* terminal bars + command rows */
   --pam-code-2: #f2eae0; /* recessed terminal bodies */
@@ -119,7 +119,7 @@
   --bw-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
   --bw-glow: 0 8px 22px rgba(222, 133, 79, 0.28);
 
-  /* technical-docs-app-manifests additions */
+  /* tldr additions */
   --pam-ink: #e49e72;
   --pam-code: #261f18;
   --pam-code-2: #15110b;
@@ -157,7 +157,7 @@
   opacity: 0.9;
 }
 
-/* Header / drawer wordmark lockup: logo + stacked "technical-docs-app-manifests / BITWISE MEDIA
+/* Header / drawer wordmark lockup: logo + stacked "tldr / BITWISE MEDIA
    GROUP" (partials/header.html, partials/nav.html) */
 .pam-headmark {
   display: inline-flex;

@@ -11,18 +11,18 @@ make docs-build   # render into site/
 
 ## Pages that embed live files
 
-The module pages include each module's `README.md` verbatim with `--8<-- "modules/<name>/README.md"`, so the
-terraform-docs input and output tables are always the committed ones. Edit the module README, not the page. The
-[Tasks](tasks.md) page embeds `tasks.toml` the same way.
+The [Helm chart values](helm-values.md) page ends with `helm/tldr/values.yaml`, included verbatim with
+`--8<-- "helm/tldr/values.yaml"`, and the [Tasks](tasks.md) page embeds `tasks.toml` the same way. The tables above them
+are written by hand: a change to `values.yaml` or a CLI flag updates [Helm chart values](helm-values.md) or
+[CLI](cli.md) in the same pull request.
 
 Snippet paths resolve against `docs/` and the repository root (`base_path` in `zensical.toml`). `pymdownx.snippets` runs
 with `check_paths`, so a page that includes a file that doesn't exist fails the build loudly.
 
 ## The landing page
 
-`overrides/home.html` renders the home page. Its module cards are read from the "Modules" nav section in
-`zensical.toml`, and each card's blurb from that page's `description` front matter, so adding a module page to the nav
-is all the landing needs.
+`overrides/home.html` renders the home page: the hero, the feature grid, the artifact cards and the three steps are
+plain HTML there. The header and drawer wordmark are `overrides/partials/header.html` and `nav.html`.
 
 ## Linting
 
@@ -32,5 +32,5 @@ the fenced-code rule, because admonition and tab bodies need indentation. `site/
 ## Publishing
 
 The release workflow's docs job builds the site at each release tag and deploys it to GitHub Pages at
-<https://oss.bitwisemedia.uk/technical-docs-app-manifests/>. CI builds it on every pull request (`mise run build`), so a
-broken page fails the PR. Pages must be set to **Settings → Pages → Source → GitHub Actions**.
+<https://oss.bitwisemedia.uk/tldr/>. CI builds it on every pull request (`make docs-build`), so a broken page fails the
+PR. Pages must be set to **Settings → Pages → Source → GitHub Actions**.

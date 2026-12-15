@@ -1,31 +1,43 @@
-# Tasks & validation
+# Tasks
 
 Every verb is a [mise](https://mise.jdx.dev) task. The shared [toolchain](https://oss.bitwisemedia.uk/toolchain/),
-mounted at `.mise/`, provides the pinned tools, the common lint contract and the docs-site tasks, the containers
-archetype adds the image build, and the repository's `tasks.toml` carries the Go gates and the validation surface. The
-`Makefile` only forwards: `make <task>` is `mise run <task>`.
+mounted at `.mise/`, provides the pinned tools, the common lint contract and the docs-site tasks; the go archetype adds
+the Go gates and the GoReleaser tasks; the repository's `tasks.toml` adds the image build context and the chart renders.
+The `Makefile` only forwards: `make <task>` is `mise run <task>`.
 
-| Task                  | What it does                                                                                                          |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `make test`           | `go-test`, `test-manifests`, then `test-modules`                                                                      |
-| `make test-manifests` | the render + schema harness, `scripts/validate.sh`                                                                    |
-| `make test-modules`   | `terraform init` + `validate` + `test` (mocked providers) in each module                                              |
-| `make lint`           | license headers, golangci-lint + govulncheck, prose, shell, actionlint + zizmor, hadolint and kubescape               |
-| `make fmt`            | `go fmt` + `golangci-lint --fix`, prose format, `terraform fmt`, license headers                                      |
-| `make tidy`           | `go mod tidy`                                                                                                         |
-| `make build`          | `patchy build --all --dry-run`: builds the server image (amd64 + arm64) and packages the manifests, publishes nothing |
-| `make docs-build`     | `zensical build` of this site into `site/`                                                                            |
-| `make serve`          | this site on <http://localhost:8008>, with live reload                                                                |
-| `make ci`             | `lint`, `test`, `build` and `docs-build`: what the reusable CI workflow runs                                          |
-| `make pr`             | `tidy`, `fmt`, `lint`, `test`, `build` and `docs-build`, then `./commit.sh` if present                                |
-| `make help`           | every task                                                                                                            |
+| Task                  | What it does                                                                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test`           | `go test -race` with coverage (through gotestsum, into `coverage/`) on the host OS, a compile-only pass for the other GOOS, then `test-chart` |
+| `make test-chart`     | `helm lint --strict`, then `helm template` across every combination the chart's templates branch on                                           |
+| `make lint`           | license headers, golangci-lint + govulncheck per GOOS, hadolint + grype, helm lint + kubescape, shellcheck, actionlint + zizmor, prose        |
+| `make fmt`            | `go fmt` + `golangci-lint --fix`, prose format, license headers                                                                               |
+| `make tidy`           | `go mod tidy`                                                                                                                                 |
+| `make build`          | the `tldr` binary at the repository root, version-stamped from `git describe`                                                                 |
+| `make snapshot`       | `goreleaser release --snapshot`: every archive and the per-arch images in `dist/`, no signing, notarization or publish                        |
+| `make images-context` | cross-compiles the linux binaries into `dist/images/` for `patchy build --all --dry-run` (the edge image)                                     |
+| `make docs-build`     | `zensical build` of this site into `site/`                                                                                                    |
+| `make serve`          | this site on <http://localhost:8008>, with live reload                                                                                        |
+| `make ci`             | `lint`, `test`, `build` and `docs-build`: what the reusable CI workflow runs                                                                  |
+| `make pr`             | `tidy`, `fmt`, `lint`, `test`, `build` and `docs-build`, then `./commit.sh` if present                                                        |
+| `make help`           | every task                                                                                                                                    |
 
-The containers archetype has no Go gates, and archetypes don't stack, so `go-lint` and `go-test` are repo-local tasks
-over the go archetype's own scripts. The server's Go and govulncheck are pinned in the root `mise.toml`.
+The Go toolchain and govulncheck are pinned in the root `mise.toml`; `goos` there is `linux darwin windows`, because the
+CLI ships for every desktop OS even though the server only runs on linux. `make release` is the release workflow's, run
+with the signing material in its environment; locally, `make snapshot` is the closest thing.
+
+## Running the server locally
+
+```sh
+make build
+./tldr publish --bucket "file://$PWD/.build/bucket?create_dir=true" --site demo --dir site
+./tldr serve --bucket "file://$PWD/.build/bucket" --insecure-no-auth --listen 127.0.0.1:8080
+```
+
+`make docs-build` first gives `--dir site` something to publish: this site.
 
 ## The server tests
 
-`go test -race ./...` (through gotestsum, with coverage under `coverage/`) covers:
+`make test` covers:
 
 - **the resolver**, table-driven on an in-memory bucket: directories, trailing slashes, `.html` fallbacks, the site's
   `404.html`, unknown and orphaned sites;
@@ -39,31 +51,13 @@ over the go archetype's own scripts. The server's Go and govulncheck are pinned 
 - **cleanup retention** on a file-backed bucket with controlled object ages: keep counts, the live deploy, in-flight
   uploads, abandoned sites and dry runs.
 
-## The render harness
+## The chart renders
 
-`scripts/validate.sh` renders and validates everything a cluster would apply from this image, once per cloud tree and
-signing mode (`{aws,google}` × `{keyless,keyed}`):
-
-1. **kustomize-build** the cloud's tree (common + the cloud overlay).
-2. **Substitute** `cluster-vars` and `tldr-vars` from the fixtures in `tests/` the way the seeded Kustomization does
-   (`postBuild.substituteFrom`), faithfully to the controller's roundtrip. Substitution is strict, so a variable neither
-   ConfigMap publishes fails; and a null guard fails any `${VAR}`-bearing scalar that would become null on a cluster.
-3. **Render every ResourceSet** with `flux-operator build resourceset` and the sample inputs under `tests/inputs/`.
-4. **The image guard**: every pod image rendered (the Deployment and the CronJob) is
-   `${PLATFORM_REGISTRY}/images/tldr:vX.Y.Z`, the one image `verify-tldr-signature` holds to this repository's identity.
-5. **The route guard**: the HTTPRoute hostname is `${TLDR_HOST}.${PLATFORM_DOMAIN}`, and the DexClient's redirect URI
-   and the server's `--external-url` name that same origin.
-6. **kubeconform** the results against the Flux, flux-operator and vendored CRD schemas in `tests/schemas/`.
-
-The application's vars come from `tests/tldr-vars.env` (plus `tldr-vars.aws.env` on aws), at the modules' defaults. The
-keyed passes also source `tests/tldr-vars.keyed.env`, which renders a non-default host and a group allow-list.
-
-The null guard runs a self-test first, so a guard that has rotted aborts the run rather than passing silently.
-
-## The module tests
-
-`make test-modules` runs `terraform test` in `modules/aws` and `modules/google`, against mocked providers. Both call the
-cluster modules' `modules/application` from git, so `init` needs network access; nothing else is reached.
+`scripts/test-chart.sh` sets the two required values (`bucket`, `server.externalURL`) and renders the chart with each
+option the templates branch on: the `DexClient`, a bring-your-own OIDC Secret, `allowedGroups` as a string and as a
+list, bring-your-own ServiceAccounts, a digest-pinned image, the HTTPRoute, the Ingress with and without TLS, the GKE
+and Cilium extras, and the PDB and topology spread switched off. A broken combination fails here instead of at install
+time. `make lint` lints and kubescans the default render, with accepted findings in `.kubescape/exceptions.json`.
 
 ## The task file
 

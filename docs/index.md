@@ -1,5 +1,5 @@
 ---
-title: technical-docs-app-manifests
+title: tldr
 template: home.html
 hide:
   - navigation
@@ -11,6 +11,7 @@ hide:
   This body only provides the page title and meta description for the <head>.
 -->
 
-tldr, the private documentation host for the platform clusters: every project's documentation site served from a bucket
-behind a dex sign-in, with GitHub Pages semantics, an index generated at `/`, atomic publishes and pruned deploys.
-Shipped as a server image and a cosign-signed application image, plus the per-cloud terraform modules that install it.
+tldr, a private documentation host: every project's static docs site served from a GCS or S3 bucket behind an OIDC
+sign-in, with GitHub Pages semantics, an index generated at `/`, atomic publishes and pruned deploys. One Go binary for
+the server and the publishing CLI, shipped as release archives, a Homebrew cask, a signed container image and a Helm
+chart.

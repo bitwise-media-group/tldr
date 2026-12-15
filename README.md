@@ -1,110 +1,105 @@
-# technical-docs-app-manifests
+# tldr
 
-**tldr**, the private documentation host for the platform clusters. It serves every project's documentation site from a
-bucket, behind a dex sign-in, at `https://<host>.<PLATFORM_DOMAIN>/<site>/` (`oss` by default), with GitHub Pages
-semantics. It generates an index of every site at `/`, publishes are atomic, and old deploys are pruned.
+**tldr** is a private documentation host. It serves every project's static docs site from a GCS or S3 bucket, behind an
+OIDC sign-in, at `https://<host>/<site>/` with GitHub Pages semantics. It generates an index of every site at `/`,
+publishes are atomic, and old deploys are pruned.
 
-This repo publishes two artifacts and the terraform that installs them:
+It is one Go binary with a subcommand per role:
 
-- `oci://<registry>/images/tldr`: the server. It's a Go binary with three subcommands, `serve`, `publish` and `cleanup`.
-- `oci://<registry>/manifests/tldr`: a cosign-signed application image. It holds the server Deployment, its route and
-  dex client, the cleanup CronJob, and an image policy for this repo's own signature.
-- `modules/{aws,google}`: these create the bucket and its grants. They seed the image through the cluster modules'
-  generic `modules/application`, so the cluster module itself knows nothing about tldr.
+- `tldr serve` answers requests from the bucket, behind the sign-in (in the cluster).
+- `tldr publish` uploads a built site as a new deploy, then makes it live (in CI, or on a workstation).
+- `tldr cleanup` prunes superseded and abandoned deploys (a CronJob in the cluster).
 
-| Repo                                                   | Role                                                              |
-| ------------------------------------------------------ | ----------------------------------------------------------------- |
-| **technical-docs-app-manifests** (this)                | the server, its application image and the terraform modules       |
-| [flux-manifests]                                       | the platform: dex and dex-client-controller, the gateway, Kyverno |
-| [terraform-google-gke-flux] / [terraform-aws-eks-flux] | the clusters and `modules/application`                            |
-| [github-workflows]                                     | the release workflow and `patchy-publish`                         |
+The documentation site is at <https://oss.bitwisemedia.uk/tldr/>.
 
-## How it serves
+## Install
 
-```text
-sites/<site>/deploys/<deploy-id>/**   one upload of a site's tree (deploy-id = <UTC yyyymmddhhmmss>-<sha7>)
-sites/<site>/site.json                which deploy is live, plus the index's title and description - written last
-```
+| What           | Where                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| CLI (Homebrew) | `brew install --cask bitwise-media-group/tap/tldr`                                          |
+| CLI (archives) | [GitHub releases][releases]: linux, darwin and windows × amd64 and arm64                    |
+| Image          | `ghcr.io/bitwise-media-group/tldr:vX.Y.Z`: distroless static, non-root, linux/amd64 + arm64 |
+| Helm chart     | `oci://ghcr.io/bitwise-media-group/tldr/charts/tldr`, version `X.Y.Z`                       |
 
-| Request                   | Response                                                                                   |
-| ------------------------- | ------------------------------------------------------------------------------------------ |
-| `/`                       | the index of every site with a `site.json`; `/_/sites.json` returns it as JSON             |
-| `/<site>`                 | 301 to `/<site>/`                                                                          |
-| `/<site>/a/b/`            | `a/b/index.html` in the live deploy                                                        |
-| `/<site>/a/b`             | the object `a/b`, else 301 to `a/b/` if `a/b/index.html` exists, else `a/b.html`, else 404 |
-| not found                 | the site's own `404.html` with status 404, else a built-in page                            |
-| `/_/healthz`, `/_/readyz` | unauthenticated probes; readyz lists one object in the bucket                              |
+Homebrew core has an unrelated `tldr` formula (the [tldr-pages] client) that installs a binary of the same name, so
+always use the fully-qualified cask name, and uninstall that formula first if you have it.
 
-Every other path needs a dex sign-in: the authorization code flow with PKCE, and a stateless AES-GCM sealed session
-cookie keyed (through HKDF) from the dex client secret. `allowed_groups` narrows access to some dex groups. There is no
-unauthenticated mode: the seed depends on `dex`, so on a cluster without dex nothing is applied.
+## Quick start
 
-## Publishing a site
+You need a bucket, cloud identities for the chart's two ServiceAccounts (read for the server, delete for cleanup), and
+an OIDC client whose redirect URI is `<externalURL>/_/auth/callback`, stored in a Secret with `issuer`, `clientID` and
+`clientSecret` keys. With [dex-client-controller], `dexClient.enabled=true` creates it for you.
 
 ```sh
-zensical build                    # or any static site generator: --dir is the built tree
-tldr publish --bucket gs://<cluster>-tldr --site my-repo --dir site
+helm install tldr oci://ghcr.io/bitwise-media-group/tldr/charts/tldr --version X.Y.Z \
+  --namespace tldr --create-namespace \
+  --set bucket=gs://my-docs \
+  --set server.externalURL=https://docs.example.com \
+  --set server.oidc.secretName=tldr-oidc \
+  --set httpRoute.enabled=true \
+  --set-json 'httpRoute.parentRefs=[{"name":"platform","namespace":"gateway"}]'
+```
+
+Then, from a checkout with a built site and credentials that can write to the bucket:
+
+```sh
+zensical build   # or any static site generator: --dir is the built tree
+tldr publish --bucket gs://my-docs --site my-repo --dir site
 ```
 
 `--title`, `--description` and `--repo-url` default to `site_name`, `site_description` and `repo_url` in
-`./zensical.toml`, and `--commit` defaults to `$GITHUB_SHA`. The command uploads the tree in parallel under a new deploy
-ID, then writes `site.json`. Readers switch to the new deploy within the server's pointer TTL (30 seconds), and never
-see a half-published site. CI runs it with its own cloud identity, one of the module's `publishers`.
+`./zensical.toml`. The site is live at `https://docs.example.com/my-repo/` within 30 seconds. See [Deploy with
+Helm][helm] and [Publish a site][publish] for the details.
 
-## Installing
+## Verify
 
-```hcl
-module "tldr" {
-  source = "git::https://github.com/bitwise-media-group/technical-docs-app-manifests.git//modules/google?ref=vX.Y.Z"
+Release images are signed keyless by the org's reusable release workflow, edge images (`vX.Y.Z-edge.<ts>.g<sha>`, one
+per push to `main`) by this repository's `release.yaml`, and charts by its `helm.yaml`. Everything is
+provenance-attested.
 
-  cluster    = data.terraform_remote_state.cluster.outputs.application_target
-  publishers = ["principalSet://iam.googleapis.com/.../attribute.repository_owner/bitwise-media-group"]
-}
+```sh
+cosign verify ghcr.io/bitwise-media-group/tldr:vX.Y.Z \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/bitwise-media-group/github-workflows/' \
+  --certificate-github-workflow-repository bitwise-media-group/tldr
+
+cosign verify ghcr.io/bitwise-media-group/tldr/charts/tldr:X.Y.Z \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/bitwise-media-group/tldr/\.github/workflows/helm\.yaml@'
+
+gh attestation verify oci://ghcr.io/bitwise-media-group/tldr:vX.Y.Z --owner bitwise-media-group
+gh attestation verify tldr_X.Y.Z_linux_amd64.tar.gz --owner bitwise-media-group
 ```
 
-`modules/aws` takes the same inputs, with IAM role ARNs as `publishers`. The cluster must elect `dex` in
-`PLATFORM_COMPONENTS`. The full walk-through is [Installing tldr][installing] on the documentation site.
-
-## `tldr-vars`
-
-| Key                     | Source (module input)                    |
-| ----------------------- | ---------------------------------------- |
-| `TLDR_HOST`             | `host`                                   |
-| `TLDR_BUCKET_URL`       | `bucket` (`gs://…` or `s3://…?region=…`) |
-| `TLDR_ALLOWED_GROUPS`   | `allowed_groups`, comma-joined, sorted   |
-| `TLDR_CLEANUP_SCHEDULE` | `cleanup.schedule`                       |
-| `TLDR_KEEP_DEPLOYS`     | `cleanup.keep`                           |
-| `TLDR_IMAGE_SUBJECT`    | `signed_identity_subject`                |
-
-The modules publish every key, always; the manifests read them bare. See [Variables & inputs][variables].
-
-## Releases
-
-Every push to main that cuts no release builds the server image and packages `manifests/`, each as an immutable
-`<next version>-edge.<timestamp>.g<commit>` build. Merging the release PR cuts `vX.Y.Z` and adds that tag to the newest
-edge build of both, without rebuilding them. Both steps run in `release.yaml`'s publish job (github-workflows'
-`patchy-publish` action), and both artifacts are signed as this repository's release workflow on `main`. Clusters follow
-**releases** of the manifests through the modules' `image.semver`, and the manifests follow the newest stable server
-image through their `tldr-image` input provider.
+[Releases & channels][releases-docs] covers edge builds, binary signatures and the rest.
 
 ## Developing
 
 ```sh
-make test   # go test -race, render + substitute + kubeconform every tree, terraform test both modules
-make lint   # license headers, golangci-lint + govulncheck, prose, shell, workflows, kubescape
-make build  # patchy build --all --dry-run: the server image (amd64 + arm64) and the manifests artifact
-make serve  # the documentation site on localhost:8008
+make test       # go test -race, then helm lint --strict + every chart option rendered
+make lint       # license headers, golangci-lint + govulncheck, containers, helm, shell, workflows, prose
+make build      # ./tldr, version-stamped
+make snapshot   # goreleaser --snapshot: every archive and image in dist/, nothing published
+make serve      # the documentation site on localhost:8008
 
 # the server against a local directory, without sign-in (loopback only)
-go run ./cmd/tldr publish --bucket "file://$PWD/.build/bucket?create_dir=true" --site demo --dir site
-go run ./cmd/tldr serve --bucket "file://$PWD/.build/bucket" --insecure-no-auth --listen 127.0.0.1:8080
+./tldr publish --bucket "file://$PWD/.build/bucket?create_dir=true" --site demo --dir site
+./tldr serve --bucket "file://$PWD/.build/bucket" --insecure-no-auth --listen 127.0.0.1:8080
 ```
 
-The documentation site is at <https://oss.bitwisemedia.uk/technical-docs-app-manifests/>.
+Every task is a [mise] task from the shared toolchain at `.mise/`; `make <task>` only forwards. See [Tasks][tasks].
 
-[flux-manifests]: https://github.com/bitwise-media-group/flux-manifests
-[github-workflows]: https://github.com/bitwise-media-group/github-workflows
-[terraform-google-gke-flux]: https://github.com/bitwise-media-group/terraform-google-gke-flux
-[terraform-aws-eks-flux]: https://github.com/bitwise-media-group/terraform-aws-eks-flux
-[installing]: https://oss.bitwisemedia.uk/technical-docs-app-manifests/getting-started/installing/
-[variables]: https://oss.bitwisemedia.uk/technical-docs-app-manifests/reference/variables/
+## Running it on the platform clusters
+
+BitWise Media Group's own clusters run tldr from [technical-docs-app-manifests]: a Flux `OCIRepository` and
+`HelmRelease` of this chart, plus the per-cloud terraform modules that create the bucket and its grants.
+
+[releases]: https://github.com/bitwise-media-group/tldr/releases
+[tldr-pages]: https://tldr.sh
+[dex-client-controller]: https://github.com/bitwise-media-group/dex-client-controller
+[helm]: https://oss.bitwisemedia.uk/tldr/getting-started/helm/
+[publish]: https://oss.bitwisemedia.uk/tldr/getting-started/publish/
+[releases-docs]: https://oss.bitwisemedia.uk/tldr/concepts/releases/
+[tasks]: https://oss.bitwisemedia.uk/tldr/reference/tasks/
+[mise]: https://mise.jdx.dev
+[technical-docs-app-manifests]: https://github.com/bitwise-media-group/technical-docs-app-manifests
