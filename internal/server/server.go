@@ -136,7 +136,7 @@ func safePath(p string) bool {
 			return false
 		}
 	}
-	for _, seg := range strings.Split(p, "/") {
+	for seg := range strings.SplitSeq(p, "/") {
 		if seg == "." || seg == ".." {
 			return false
 		}
@@ -315,7 +315,7 @@ func notModified(r *http.Request, etag string, mod time.Time) bool {
 			return false
 		}
 		want := strings.TrimPrefix(etag, "W/")
-		for _, t := range strings.Split(inm, ",") {
+		for t := range strings.SplitSeq(inm, ",") {
 			t = strings.TrimSpace(t)
 			if t == "*" || strings.TrimPrefix(t, "W/") == want {
 				return true

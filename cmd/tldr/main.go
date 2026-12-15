@@ -92,7 +92,7 @@ func openBucket(ctx context.Context, url string) (*blob.Bucket, error) {
 // empty value is an empty list.
 func splitList(s string) []string {
 	var out []string
-	for _, v := range strings.Split(s, ",") {
+	for v := range strings.SplitSeq(s, ",") {
 		if v = strings.TrimSpace(v); v != "" {
 			out = append(out, v)
 		}
