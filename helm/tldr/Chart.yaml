@@ -1,0 +1,25 @@
+# Copyright 2026 BitWise Media Group Ltd
+# SPDX-License-Identifier: MIT
+apiVersion: v2
+name: tldr
+description: >-
+  tldr, a private documentation host: every project's static docs site served
+  from a GCS or S3 bucket with GitHub Pages semantics behind an OIDC sign-in,
+  with a generated index at / and a CronJob that prunes old deploys.
+type: application
+# version and appVersion move together: release-please bumps both
+# (release-please-config.json extra-files), and an edge build packages the
+# chart with --version/--app-version set to the edge version. The image tag
+# defaults to v<appVersion>.
+version: 0.1.0 # x-release-please-version
+appVersion: "0.1.0" # x-release-please-version
+home: https://github.com/bitwise-media-group/tldr
+sources:
+  - https://github.com/bitwise-media-group/tldr
+maintainers:
+  - name: BitWise Media Group
+    url: https://github.com/bitwise-media-group
+keywords:
+  - documentation
+  - static-site
+  - oidc

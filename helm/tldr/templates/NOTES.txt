@@ -1,0 +1,8 @@
+tldr {{ .Chart.AppVersion }} deployed to namespace {{ .Release.Namespace }}.
+
+Sites are served at {{ .Values.server.externalURL }}/<site>/ from {{ .Values.bucket }},
+with the index of every site at {{ .Values.server.externalURL }}/.
+
+Publish a built site with the tldr CLI (brew install --cask bitwise-media-group/tap/tldr):
+
+  tldr publish --bucket {{ .Values.bucket }} --site my-repo --dir site

@@ -12,7 +12,7 @@ import (
 
 	"gocloud.dev/blob/memblob"
 
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/site"
+	"github.com/bitwise-media-group/tldr/internal/site"
 )
 
 func TestRun(t *testing.T) {

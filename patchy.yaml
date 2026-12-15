@@ -1,58 +1,44 @@
 # Copyright 2026 BitWise Media Group Ltd
 # SPDX-License-Identifier: MIT
 
-# patchy's configuration for this repo: `patchy build` builds the tldr server
-# image (Dockerfile) and packages manifests/ as the tldr application's Flux
-# OCI artifact. Only the scan and build blocks live here.
-# The registries and the signing config are never committed: the release
-# workflow's patchy-publish step (bitwise-media-group/github-workflows) writes
-# them from org variables as a lower config layer, and `make build`
-# (`patchy build --all --dry-run`) needs neither.
+# tldr's edge builds: `patchy build` publishes the server image as an EDGE
+# build on every push to main that cuts no release (the edge job in
+# .github/workflows/release.yaml, through the patchy-publish action of
+# bitwise-media-group/github-workflows). Releases are not built here:
+# goreleaser builds, signs and publishes vX.Y.Z (.goreleaser.yaml).
+#
+# Only the build and scan blocks live here. The registry (ghcr, next to the
+# releases: the action's github-registry ghcr.io/bitwise-media-group plus the
+# repository below is ghcr.io/bitwise-media-group/tldr) and the keyless
+# signing config are written by the action as a lower config layer, so
+# `patchy build --all --dry-run` needs neither.
+#
+# The image is goreleaser's too, built from the same Dockerfile: it copies in
+# a binary compiled outside docker, from $TARGETPLATFORM/tldr in the build
+# context. `mise run images-context` (scripts/images-context.sh)
+# cross-compiles it into dist/images/, stamped with the version the image is
+# tagged with; the action runs it as its prepare step.
 
 scan:
-  # Off by default: the manifests artifact is unrendered kustomize, whose
-  # configuration scanning runs over the per-cloud overlays in
-  # lint-kustomize instead. The server image turns it back on for itself.
-  enabled: false
   scanners:
-    osv: { enabled: true }
+    grype:
+      enabled: true
+  failOn: [CRITICAL, HIGH]
+  ignoreUnfixed: true
 
 build:
-  # Every tag is immutable:
-  #   edge    <next version>-edge.<UTC yyyymmddhhmmss>.g<short commit>, every
-  #           push to main that cuts no release (the next version is the open
-  #           release pull request's)
-  #   stable  vX.Y.Z, added to the newest X.Y.Z edge build when the release is
-  #           cut (patchy build promote), never rebuilt
-  # The seed (modules/{aws,google} image) follows vX.Y.Z by default; edge
-  # builds are pre-releases, outside any plain range, and image.channel =
-  # "edge" follows them.
+  architectures: [amd64, arm64]
+  # Every tag is immutable. An edge build is
+  #   v<next version>-edge.<UTC yyyymmddhhmmss>.g<short commit>
+  # the next version being the open release pull request's, so
+  # v0.1.0 < v0.2.0-edge.* < v0.2.0. The edge job publishes the chart at the
+  # same version without the v (chart version, appVersion and the chart's
+  # default image tag, v<appVersion>, move together), and a cluster follows
+  # edge with a pre-release range such as ">=0.1.0-0 <1.0.0-0".
   tags:
-    - "${VERSION}-edge.${PATCHY_TIMESTAMP}.g${GIT_COMMIT:0:7}"
-    - "sha-${GIT_COMMIT}"
-  # The server the Deployment and the cleanup CronJob run. It shares the tag
-  # templates (and so the edge/stable channels and promotion) with the
-  # manifests artifact; the cluster runs its newest stable vX.Y.Z (the
-  # tldr-image provider in manifests/common/input-provider.yaml). A promoted
-  # image keeps the edge version it was built with in `tldr version`.
-  # Entry names are unique across images and manifests (they key the CLI
-  # selection and security/allowlists/<name>.yaml), hence tldr-server.
+    - "v${VERSION}-edge.${PATCHY_TIMESTAMP}.g${GIT_COMMIT:0:7}"
   images:
-    - name: tldr-server
-      repository: images/tldr
-      dockerfile: Dockerfile
-      context: .
-      architectures: [amd64, arm64]
-      args:
-        VERSION: "${VERSION}-edge.${PATCHY_TIMESTAMP}.g${GIT_COMMIT:0:7}"
-        COMMIT: "${GIT_COMMIT}"
-      scan:
-        enabled: true
-        failOn: [CRITICAL, HIGH]
-        ignoreUnfixed: true
-  manifests:
     - name: tldr
-      repository: manifests/tldr
-      path: manifests
-      source: https://github.com/bitwise-media-group/technical-docs-app-manifests
-      revision: "main@sha1:${GIT_COMMIT}"
+      repository: tldr
+      dockerfile: Dockerfile
+      context: dist/images

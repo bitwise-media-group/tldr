@@ -26,7 +26,7 @@ import (
 	"gocloud.dev/blob"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/site"
+	"github.com/bitwise-media-group/tldr/internal/site"
 )
 
 // Options configures a cleanup pass.

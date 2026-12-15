@@ -1,0 +1,141 @@
+# Copyright 2026 BitWise Media Group Ltd
+# SPDX-License-Identifier: MIT
+
+# The bucket every subcommand reads (and the cleanup job prunes):
+#   gs://<bucket>                 GCS, credentials from workload identity
+#   s3://<bucket>?region=<region> S3, credentials from pod identity / IRSA
+# Required.
+bucket: ""
+
+image:
+  repository: ghcr.io/bitwise-media-group/tldr
+  # Defaults to v<appVersion>. A digest (sha256:...) pins it instead.
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# The pod and container security context both workloads run with. The image is
+# distroless static, runs as nonroot (65532) and needs no writable filesystem,
+# so the defaults satisfy Pod Security "restricted".
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+server:
+  replicas: 2
+  # The origin users reach tldr at, e.g. https://docs.example.com. The OIDC
+  # redirect URI is <externalURL>/_/auth/callback. Required.
+  externalURL: ""
+  # Groups (the id token's groups claim) allowed in, as a list or a
+  # comma-separated string; empty admits every signed-in user.
+  allowedGroups: []
+  # The OIDC client: a Secret holding issuer, clientID and clientSecret keys,
+  # mounted as files at /etc/tldr/oidc. Defaults to <fullname>-dex-client, the
+  # Secret the DexClient writes (dexClient.enabled).
+  oidc:
+    secretName: ""
+  logLevel: info
+  # Appended to `tldr serve` (e.g. --pointer-ttl=1m, --session-ttl=8h).
+  extraArgs: []
+  serviceAccount:
+    create: true
+    # Defaults to <fullname>. The cloud identity binding (GKE workload
+    # identity, EKS pod identity) keys on this name.
+    name: ""
+    annotations: {}
+  automountServiceAccountToken: false
+  service:
+    type: ClusterIP
+    port: 8080
+    annotations: {}
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  # Spread replicas across nodes (best effort).
+  topologySpread: true
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+cleanup:
+  enabled: true
+  schedule: "17 3 * * *"
+  # Deploys to keep per site beside the live one.
+  keep: 3
+  logLevel: info
+  # Appended to `tldr cleanup` (e.g. --min-age=2h, --dry-run).
+  extraArgs: []
+  serviceAccount:
+    create: true
+    # Defaults to <fullname>-cleanup.
+    name: ""
+    annotations: {}
+  automountServiceAccountToken: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Gateway API route to the Service. hostnames defaults to externalURL's host.
+httpRoute:
+  enabled: false
+  annotations: {}
+  parentRefs: []
+  hostnames: []
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # Defaults to externalURL's host.
+  host: ""
+  tls: []
+
+# A dex.bitwisemedia.uk DexClient that registers tldr with dex and writes the
+# OIDC Secret the server mounts. Off for any other OIDC provider: create the
+# Secret yourself and name it in server.oidc.secretName.
+dexClient:
+  enabled: false
+  displayName: Documentation
+
+# Cloud-specific extras.
+gke:
+  # networking.gke.io HealthCheckPolicy so the GKE Gateway health-checks
+  # /_/readyz on the container port instead of /.
+  healthCheckPolicy:
+    enabled: false
+cilium:
+  # CiliumNetworkPolicy admitting the cluster's ingress (Cilium Gateway /
+  # Ingress) to the server pods on the container port.
+  networkPolicy:
+    enabled: false

@@ -9,7 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/publish"
+	"github.com/bitwise-media-group/tldr/internal/publish"
 )
 
 func publishCmd() *cobra.Command {
@@ -27,7 +27,7 @@ readers never see a half-published site.
 --title, --description and --repo-url default to site_name, site_description
 and repo_url in --config (./zensical.toml). --commit names the deploy and
 defaults to $GITHUB_SHA.`,
-		Example: `  tldr publish --bucket gs://ci-tldr --site github-arc-app-manifests --dir site`,
+		Example: `  tldr publish --bucket gs://ci-tldr --site my-repo --dir site`,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()

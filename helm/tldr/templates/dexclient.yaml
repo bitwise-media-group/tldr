@@ -1,0 +1,17 @@
+# Copyright 2026 BitWise Media Group Ltd
+# SPDX-License-Identifier: MIT
+#
+# Registers tldr with dex; the dex operator writes the client's issuer,
+# clientID and clientSecret to the Secret the server mounts.
+{{- if .Values.dexClient.enabled }}
+apiVersion: dex.bitwisemedia.uk/v1alpha1
+kind: DexClient
+metadata:
+  name: {{ include "tldr.fullname" . }}
+  labels:
+    {{- include "tldr.labels" (dict "root" $ "component" "server") | nindent 4 }}
+spec:
+  name: {{ .Values.dexClient.displayName | quote }}
+  redirectURIs:
+    - {{ printf "%s/_/auth/callback" (trimSuffix "/" .Values.server.externalURL) | quote }}
+{{- end }}

@@ -15,7 +15,7 @@ import (
 	"gocloud.dev/blob"
 	"gocloud.dev/blob/fileblob"
 
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/site"
+	"github.com/bitwise-media-group/tldr/internal/site"
 )
 
 var now = time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)

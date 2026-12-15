@@ -18,8 +18,8 @@ import (
 	"gocloud.dev/blob"
 	"gocloud.dev/blob/memblob"
 
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/publish"
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/site"
+	"github.com/bitwise-media-group/tldr/internal/publish"
+	"github.com/bitwise-media-group/tldr/internal/site"
 )
 
 const deploy = "20260101000000-abc1234"

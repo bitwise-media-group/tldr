@@ -1,0 +1,108 @@
+# Copyright 2026 BitWise Media Group Ltd
+# SPDX-License-Identifier: MIT
+
+# Package, push, sign and attest the helm chart (helm/tldr) to
+# oci://ghcr.io/bitwise-media-group/tldr/charts/tldr. Called by release.yaml:
+# at the release tag when a release is cut (Chart.yaml as release-please
+# stamped it), and at an edge version after every edge image build. The chart
+# is signed keyless as this workflow,
+# .../tldr/.github/workflows/helm.yaml@refs/heads/main, the identity a Flux
+# OCIRepository verifies. Verify with:
+#   cosign verify ghcr.io/bitwise-media-group/tldr/charts/tldr:X.Y.Z \
+#     --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+#     --certificate-identity-regexp='^https://github.com/bitwise-media-group/tldr/\.github/workflows/helm\.yaml@'
+name: Helm
+
+on:
+    workflow_call:
+        inputs:
+            ref:
+                description: >-
+                    Git ref to publish the chart from (the release tag). Empty checks out the ref the run was
+                    triggered on.
+                required: false
+                default: ""
+                type: string
+            version:
+                description: >-
+                    Chart version and appVersion to package instead of Chart.yaml's, for an edge build
+                    (<next version>-edge.<UTC timestamp>.g<commit>). Empty keeps Chart.yaml's.
+                required: false
+                default: ""
+                type: string
+    # republish by hand (e.g. a publish failure after the release went out);
+    # pick the vX.Y.Z tag as the ref in the dispatch UI
+    workflow_dispatch:
+
+permissions: {}
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            # helm push to ghcr (also pushes the cosign signature artifact)
+            packages: write
+            # keyless signing: the cosign chart signature and the provenance attestation
+            id-token: write
+            # github build-provenance attestation
+            attestations: write
+            # artifact storage record for the attestation
+            artifact-metadata: write
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  # empty ref falls through to checkout's default (the triggering ref)
+                  ref: ${{ inputs.ref }}
+                  persist-credentials: false # nothing here pushes to git; helm/docker log in with the token directly
+
+            - name: Lint
+              run: |
+                  helm lint helm/tldr
+                  helm template tldr helm/tldr >/dev/null
+
+            - name: Package and push
+              id: push
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  VERSION: ${{ inputs.version }}
+              run: |
+                  set -euo pipefail
+                  helm registry login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<<"${GITHUB_TOKEN}"
+                  version=()
+                  if [ -n "${VERSION}" ]; then version=(--version "${VERSION}" --app-version "${VERSION}"); fi
+                  helm package helm/tldr --destination dist/ "${version[@]}"
+                  out="$(helm push dist/tldr-*.tgz "oci://ghcr.io/${GITHUB_REPOSITORY}/charts" 2>&1)"
+                  echo "${out}"
+                  digest="$(sed -n 's/^Digest: //p' <<<"${out}")"
+                  test -n "${digest}"
+                  echo "digest=${digest}" >>"${GITHUB_OUTPUT}"
+
+            - name: Setup cosign
+              uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+            # Keyless signature over the chart's immutable digest, pushed to ghcr
+            # next to the chart. cosign reads registry credentials from the docker
+            # keychain, so log in with docker (the helm login above only writes
+            # helm's own registry config).
+            - name: Sign chart
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  DIGEST: ${{ steps.push.outputs.digest }}
+              run: |
+                  set -euo pipefail
+                  docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<<"${GITHUB_TOKEN}"
+                  # cosign v3 stores the signature as a sigstore bundle via the
+                  # OCI referrers API, matching the image: one format everywhere.
+                  # The signing-config flag only picks the v2 trust services
+                  # (Fulcio + public Rekor v1), not the storage format.
+                  cosign sign --yes --use-signing-config=false \
+                    "ghcr.io/${GITHUB_REPOSITORY}/charts/tldr@${DIGEST}"
+
+            - name: Attest build provenance
+              uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+              with:
+                  subject-name: ghcr.io/${{ github.repository }}/charts/tldr
+                  subject-digest: ${{ steps.push.outputs.digest }}
+                  push-to-registry: true

@@ -10,7 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/cleanup"
+	"github.com/bitwise-media-group/tldr/internal/cleanup"
 )
 
 func cleanupCmd() *cobra.Command {

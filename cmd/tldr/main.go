@@ -25,7 +25,7 @@ import (
 	_ "gocloud.dev/blob/memblob"
 	_ "gocloud.dev/blob/s3blob"
 
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/version"
+	"github.com/bitwise-media-group/tldr/internal/version"
 )
 
 func main() {
@@ -43,7 +43,7 @@ func root() *cobra.Command {
 		Use:   "tldr",
 		Short: "Serve, publish and prune documentation sites in a bucket",
 		Long: `tldr hosts static documentation sites from a GCS or S3 bucket with GitHub
-Pages semantics, behind a dex sign-in, and lists them all at /.
+Pages semantics, behind an OIDC sign-in, and lists them all at /.
 
 Layout (shared by every subcommand):
   sites/<site>/deploys/<deploy-id>/**   one upload of a site's tree
@@ -70,7 +70,7 @@ func versionCmd() *cobra.Command {
 		Short: "Print the build version",
 		Args:  cobra.NoArgs,
 		Run: func(cmd *cobra.Command, _ []string) {
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "tldr %s (%s)\n", version.Version, version.Commit)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "tldr %s (%s, built %s)\n", version.Version, version.Commit, version.BuildDate)
 		},
 	}
 }

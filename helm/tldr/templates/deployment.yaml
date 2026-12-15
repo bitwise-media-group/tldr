@@ -1,0 +1,99 @@
+# Copyright 2026 BitWise Media Group Ltd
+# SPDX-License-Identifier: MIT
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tldr.fullname" . }}
+  labels:
+    {{- include "tldr.labels" (dict "root" $ "component" "server") | nindent 4 }}
+spec:
+  replicas: {{ .Values.server.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "tldr.selectorLabels" (dict "root" $ "component" "server") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tldr.labels" (dict "root" $ "component" "server") | nindent 8 }}
+        {{- with .Values.server.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.server.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "tldr.serverServiceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.server.automountServiceAccountToken }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if .Values.server.topologySpread }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "tldr.selectorLabels" (dict "root" $ "component" "server") | nindent 14 }}
+      {{- end }}
+      containers:
+        - name: tldr
+          image: {{ include "tldr.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - serve
+            - --log-level={{ .Values.server.logLevel }}
+            - --listen=:8080
+            - --bucket={{ .Values.bucket }}
+            - --external-url={{ .Values.server.externalURL }}
+            {{- $groups := .Values.server.allowedGroups }}
+            - --allowed-groups={{ if kindIs "string" $groups }}{{ $groups }}{{ else }}{{ join "," $groups }}{{ end }}
+            - --oidc-dir=/etc/tldr/oidc
+            {{- range .Values.server.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /_/readyz
+              port: http
+            periodSeconds: 10
+            # readyz probes the bucket, which can take a few seconds cold
+            timeoutSeconds: 6
+          livenessProbe:
+            httpGet:
+              path: /_/healthz
+              port: http
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.server.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: oidc
+              mountPath: /etc/tldr/oidc
+              readOnly: true
+      volumes:
+        - name: oidc
+          secret:
+            secretName: {{ include "tldr.oidcSecretName" . }}
+      {{- with .Values.server.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

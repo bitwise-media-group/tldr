@@ -31,9 +31,9 @@ import (
 	"gocloud.dev/blob"
 	"gocloud.dev/gcerrors"
 
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/auth"
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/content"
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/site"
+	"github.com/bitwise-media-group/tldr/internal/auth"
+	"github.com/bitwise-media-group/tldr/internal/content"
+	"github.com/bitwise-media-group/tldr/internal/site"
 )
 
 const (

@@ -1,22 +1,19 @@
 [
   {
-    "name": "namespace-admission-posture",
+    "name": "workloads-c0211-selinux-options-are-host-specific",
     "policyType": "postureExceptionPolicy",
     "actions": ["disable"],
-    "attributes": {
-      "reason": "C-0193/C-0202 assert cluster-wide admission posture (privileged / HostProcess containers) against bare Namespace manifests. The tldr namespace enforces Pod Security restricted, and the stack's kyverno-policies component plus this image's own verify-tldr-signature policy are the admission control; a Namespace object cannot itself satisfy the control."
-    },
     "resources": [
-      {
-        "designatorType": "Attributes",
-        "attributes": {
-          "kind": "Namespace"
-        }
-      }
+      { "designatorType": "Attributes", "attributes": { "kind": "Deployment", "name": ".*tldr" } },
+      { "designatorType": "Attributes", "attributes": { "kind": "CronJob", "name": ".*tldr-cleanup" } }
     ],
-    "posturePolicies": [
-      { "controlID": "C-0193" },
-      { "controlID": "C-0202" }
-    ]
+    "posturePolicies": [{ "controlID": "C-0211" }]
+  },
+  {
+    "name": "images-c0236-c0237-signed-but-scanner-cannot-see-it",
+    "policyType": "postureExceptionPolicy",
+    "actions": ["disable"],
+    "resources": [{ "designatorType": "Attributes", "attributes": { "name": ".*tldr.*" } }],
+    "posturePolicies": [{ "controlID": "C-0236" }, { "controlID": "C-0237" }]
   }
 ]

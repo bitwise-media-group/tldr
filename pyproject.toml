@@ -1,13 +1,13 @@
 # Copyright 2026 BitWise Media Group Ltd
 # SPDX-License-Identifier: MIT
 
-# The technical-docs-app-manifests documentation site (Zensical via uv). Not a Python
+# The tldr documentation site (Zensical via uv). Not a Python
 # package: no [build-system]; the toolchain's docs-build task runs
 # `zensical build` through uv.
 [project]
-name = "technical-docs-app-manifests-docs"
+name = "tldr-docs"
 version = "0.1.0"
-description = "Documentation site for tldr, the BitWise Media Group private documentation host (server, application image and terraform installers), built with Zensical."
+description = "Documentation site for tldr, the BitWise Media Group private documentation host (server, CLI, container image and helm chart), built with Zensical."
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"

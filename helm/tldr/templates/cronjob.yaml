@@ -1,0 +1,73 @@
+# Copyright 2026 BitWise Media Group Ltd
+# SPDX-License-Identifier: MIT
+#
+# Prunes superseded deploys from the bucket (`tldr cleanup`): keeps the live
+# deploy plus cleanup.keep more per site, never touches a deploy younger than
+# --min-age, and removes abandoned uploads that never went live.
+{{- if .Values.cleanup.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "tldr.fullname" . }}-cleanup
+  labels:
+    {{- include "tldr.labels" (dict "root" $ "component" "cleanup") | nindent 4 }}
+spec:
+  schedule: {{ .Values.cleanup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            {{- include "tldr.labels" (dict "root" $ "component" "cleanup") | nindent 12 }}
+            {{- with .Values.cleanup.podLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.cleanup.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        spec:
+          serviceAccountName: {{ include "tldr.cleanupServiceAccountName" . }}
+          automountServiceAccountToken: {{ .Values.cleanup.automountServiceAccountToken }}
+          restartPolicy: Never
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- toYaml .Values.podSecurityContext | nindent 12 }}
+          containers:
+            - name: cleanup
+              image: {{ include "tldr.image" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args:
+                - cleanup
+                - --log-level={{ .Values.cleanup.logLevel }}
+                - --bucket={{ .Values.bucket }}
+                - --keep={{ .Values.cleanup.keep }}
+                {{- range .Values.cleanup.extraArgs }}
+                - {{ . | quote }}
+                {{- end }}
+              resources:
+                {{- toYaml .Values.cleanup.resources | nindent 16 }}
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 16 }}
+          {{- with .Values.cleanup.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.cleanup.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.cleanup.affinity }}
+          affinity:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

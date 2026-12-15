@@ -3,24 +3,27 @@
 
 # Release pipeline — thin caller for the org's reusable release workflow.
 # release-please watches main and keeps a release PR current from the
-# Conventional Commit history; when that PR merges the workflow cuts the GitHub
-# release + vX.Y.Z tag. There is no .goreleaser.yaml here: the publish job
-# after it runs the patchy-publish action, which publishes every push that cuts
-# no release as an immutable edge build of the tldr server image (images/tldr)
-# and manifests artifact (manifests/tldr), and promotes the newest edge build
-# to vX.Y.Z when a release is cut. The reusable workflow's docs job
-# sees zensical.toml and publishes the documentation site, built at the release
-# tag, to GitHub Pages (oss.bitwisemedia.uk/technical-docs-app-manifests/; needs
-# Settings -> Pages -> Source -> GitHub Actions).
+# Conventional Commit history; when that PR merges the workflow cuts the
+# vX.Y.Z tag and a draft GitHub release, and its goreleaser job runs
+# .goreleaser.yaml: the CLI archives, the ghcr.io/bitwise-media-group/tldr
+# image, signatures, attestations and the Homebrew cask. The docs job sees
+# zensical.toml and publishes the documentation site, built at the release
+# tag, to GitHub Pages (needs Settings -> Pages -> Source -> GitHub Actions).
+#
+# After it, in this repository's own jobs:
+#   helm         a release was cut: the chart at the release tag (helm.yaml)
+#   edge         no release was cut: the image as an edge build
+#                (v<next>-edge.<ts>.g<sha>) through patchy-publish
+#   edge-chart   the chart at that edge version, once the edge image is on ghcr
 #
 # app-client-id/app-private-key author the release-please PR as the "FF Merge"
 # App instead of the GITHUB_TOKEN. A GITHUB_TOKEN-authored push fires no
-# workflow_run, so a release PR opened that way never triggers the auto-merge in
-# merge.yaml; authoring it as the App makes the release PR auto-merge once
+# workflow_run, so a release PR opened that way never triggers the auto-merge
+# in merge.yaml; authoring it as the App makes the release PR auto-merge once
 # approved and green, like any other.
 #
-# The reusable workflow is pinned to a full commit SHA (tag in the comment) so a
-# moved tag can never change what runs; Renovate keeps the pin fresh.
+# The reusable workflow is pinned to a full commit SHA (tag in the comment) so
+# a moved tag can never change what runs; Renovate keeps the pin fresh.
 name: Release
 
 on:
@@ -33,11 +36,11 @@ permissions: {}
 
 jobs:
     release:
-        uses: bitwise-media-group/github-workflows/.github/workflows/release.yaml@67215effe1e541e699905fb62b7a48b7293f935c # v8.3.0
-        # ceiling for the reusable workflow's release-please job. GitHub resolves
-        # a reusable workflow's permissions as the union of every job and ignores
-        # `if:`, so the caller grants the goreleaser job's ceiling even though it
-        # is skipped here (no .goreleaser.yaml).
+        uses: bitwise-media-group/github-workflows/.github/workflows/release.yaml@c80b263c992374085ef31221ccaeddd765bf9445 # v8.5.1
+        # ceiling for the reusable workflow's release-please + goreleaser +
+        # docs jobs. GitHub resolves a reusable workflow's permissions as the
+        # union of every job and ignores `if:`, so the caller grants the
+        # goreleaser job's ceiling even on a run that skips it.
         permissions:
             # create the release/tag and upload assets
             contents: write
@@ -45,16 +48,15 @@ jobs:
             issues: write
             # release-please opens the release pull request
             pull-requests: write
-            # cosign keyless signing (goreleaser; skipped in this repo), and the
-            # OIDC token the docs job's deploy-pages exchanges for the deploy
+            # cosign keyless signing (goreleaser) + the docs job's Pages OIDC deploy
             id-token: write
-            # push container images to ghcr (goreleaser; skipped in this repo)
+            # push the dockers_v2 image to ghcr
             packages: write
-            # github build-provenance attestation (skipped in this repo)
+            # github build-provenance attestation
             attestations: write
-            # artifact storage record for the attestation (skipped in this repo)
+            # artifact storage record for the attestation
             artifact-metadata: write
-            # publish the documentation site's GitHub Pages deployment (docs job)
+            # publish the docs site to GitHub Pages (docs job, keyed off zensical.toml)
             pages: write
         with:
             # author the release PR as the FF Merge App so it can auto-merge (a
@@ -63,41 +65,104 @@ jobs:
         secrets:
             # private key for the App that authors the release PR (same App as /merge)
             app-private-key: ${{ secrets.FF_MERGE_PRIVATE_KEY }}
+            # Apple signing + notarization of the darwin binaries (notarize.macos in
+            # .goreleaser.yaml). Org secrets scoped to the notarizing repos: the
+            # shared open-source Developer ID Application certificate (+ its export
+            # password) and the App Store Connect team API key. Setup is documented
+            # in github-workflows README → "macOS notarization: org setup".
+            macos-sign-p12: ${{ secrets.MACOS_SIGN_P12 }}
+            macos-sign-password: ${{ secrets.MACOS_SIGN_PASSWORD }}
+            macos-notary-issuer-id: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+            macos-notary-key-id: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+            macos-notary-key: ${{ secrets.MACOS_NOTARY_KEY }}
 
-    # The server image and manifests artifact (patchy.yaml), in this repository's
-    # own job: a composite action keeps the job's identity, so both are signed as
-    # .../technical-docs-app-manifests/.github/workflows/release.yaml@refs/heads/main,
-    # the identity clusters verify (the seed's signed_identity_subject, and
-    # TLDR_IMAGE_SUBJECT in the image policy). Registries
-    # and signing come from org variables (GOOGLE_MANIFEST_PUBLISHER_SA is this
-    # repository's own); nothing about them is committed.
-    publish:
+    # Package, sign, and push the chart to ghcr, but only when this run cut a
+    # release (release_created is an empty string otherwise). It runs after
+    # the reusable workflow finishes, so the image the chart references is
+    # already on ghcr; the checkout inside helm.yaml is at the release tag,
+    # whose Chart.yaml release-please has already stamped.
+    helm:
         needs: release
+        if: needs.release.outputs.release_created
+        uses: ./.github/workflows/helm.yaml # zizmor: ignore[self-repository] -- actionlint rejects the $/ form
+        # ceiling for helm.yaml's publish job
+        permissions:
+            contents: read
+            # helm push to ghcr (also pushes the cosign signature artifact)
+            packages: write
+            # keyless signing: the cosign chart signature and the provenance attestation
+            id-token: write
+            # github build-provenance attestation
+            attestations: write
+            # artifact storage record for the attestation
+            artifact-metadata: write
+        with:
+            ref: ${{ needs.release.outputs.tag_name }}
+
+    # The edge build of a push that cut no release: the image (patchy.yaml),
+    # through the org's patchy-publish action, which resolves the next version
+    # from the release PR, runs the images-context task to cross-compile the
+    # binary the Dockerfile copies in, then builds, scans (grype), pushes it to
+    # ghcr.io/bitwise-media-group/tldr and signs it. A composite action keeps
+    # this job's identity, so edge images are signed as
+    # .../tldr/.github/workflows/release.yaml@refs/heads/main, not as the
+    # shared workflow that signs releases; a cluster following edge trusts
+    # both. Releases stay goreleaser's: they are rebuilt, not promoted.
+    edge:
+        needs: release
+        if: ${{ !needs.release.outputs.release_created }}
         runs-on: ubuntu-latest
-        # one publish at a time, in push order: an edge build never lands
-        # after the promotion of a release cut from a later commit
+        # one edge build at a time, in push order, so a newer build never
+        # lands before an older one
         concurrency:
-            group: patchy-publish
+            group: tldr-edge
             cancel-in-progress: false
         permissions:
             # check out the source to build
             contents: read
-            # the GCP login and keyless signing ride the job's OIDC token
+            # push the image to ghcr
+            packages: write
+            # keyless signing rides the job's OIDC token
             id-token: write
+        outputs:
+            version: ${{ steps.edge.outputs.version }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-                  submodules: true # the toolchain at .mise/ pins patchy and cosign
+                  submodules: true # the toolchain at .mise/ pins patchy, cosign and grype
 
-            - uses: bitwise-media-group/github-workflows/.github/actions/patchy-publish@67215effe1e541e699905fb62b7a48b7293f935c # v8.3.0
+            - id: publish
+              uses: bitwise-media-group/github-workflows/.github/actions/patchy-publish@c80b263c992374085ef31221ccaeddd765bf9445 # v8.5.1
               with:
-                  mode: ${{ needs.release.outputs.release_created == 'true' && 'promote' || 'edge' }}
-                  version: ${{ needs.release.outputs.release_created == 'true' && needs.release.outputs.version || '' }}
-                  google-registry: ${{ vars.GOOGLE_PLATFORM_REGISTRY }}
-                  google-workload-identity-provider: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
-                  google-service-account: ${{ vars.GOOGLE_MANIFEST_PUBLISHER_SA }}
-                  aws-registry: ${{ vars.AWS_PLATFORM_REGISTRY }}
-                  aws-role: ${{ vars.AWS_MANIFEST_PUBLISHER_ROLE }}
-                  aws-region: ${{ vars.AWS_REGION }}
-                  signing-kms-key: ${{ vars.SIGNING_KMS_KEY }}
+                  mode: edge
+                  # + repository: tldr (patchy.yaml) = ghcr.io/bitwise-media-group/tldr,
+                  # beside the release images
+                  github-registry: ghcr.io/${{ github.repository_owner }}
+                  prepare: mise run images-context
+
+            - id: edge
+              env:
+                  VERSION: ${{ steps.publish.outputs.version }}
+                  TIMESTAMP: ${{ steps.publish.outputs.timestamp }}
+              run: echo "version=${VERSION}-edge.${TIMESTAMP}.g${GITHUB_SHA::7}" >>"${GITHUB_OUTPUT}"
+
+    # The chart at the edge build's version, once its image is on ghcr: the
+    # chart's appVersion is the same version, so its default image tag
+    # (v<appVersion>) names the image the edge job has just pushed.
+    edge-chart:
+        needs: edge
+        uses: ./.github/workflows/helm.yaml # zizmor: ignore[self-repository] -- actionlint rejects the $/ form
+        # ceiling for helm.yaml's publish job
+        permissions:
+            contents: read
+            # helm push to ghcr (also pushes the cosign signature artifact)
+            packages: write
+            # keyless signing: the cosign chart signature and the provenance attestation
+            id-token: write
+            # github build-provenance attestation
+            attestations: write
+            # artifact storage record for the attestation
+            artifact-metadata: write
+        with:
+            version: ${{ needs.edge.outputs.version }}

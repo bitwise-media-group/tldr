@@ -1,8 +1,7 @@
-tests/schemas/**
-tests/*.env
-.build/**
-**/.terraform.lock.hcl
-**/.terraform/**
+.git/**
+dist/**
+coverage/**
 site/**
 .cache/**
 .venv/**
+helm/tldr/templates/NOTES.txt

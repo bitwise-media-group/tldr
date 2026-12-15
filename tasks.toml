@@ -1,121 +1,33 @@
 # Copyright 2026 BitWise Media Group Ltd
 # SPDX-License-Identifier: MIT
 #
-# Repo-local tasks, included after the toolchain's common tasks and the
-# containers archetype. Archetypes do not stack, so the Go gates the server
-# needs are defined here over the go archetype's own scripts (golangci-lint +
-# govulncheck, gotestsum -race) and folded into the rollups: lint is the
-# containers archetype's plus go-lint; test is go-test, the manifests
-# validation harness and the terraform module test suites; fmt is common's
-# plus gofmt/golangci-lint --fix and terraform fmt. The archetype's build
-# (`patchy build --all --dry-run`) builds the server image and packages the
-# manifests artifact patchy.yaml describes without publishing either, and
-# common's docs-build builds the documentation site (zensical.toml + docs/).
+# Repo-local tasks, included after the toolchain's common tasks and the go
+# archetype. The archetype supplies tidy, fmt, lint (golangci-lint +
+# govulncheck per GOOS, plus common's container/helm/shell/workflow/prose
+# lint), build, snapshot and release; this file adds the image build context
+# patchy builds edge images from and the chart renders, which `test` adds to
+# the unit tests (the archetype's ci and pr call test by name).
 
-[tidy]
-description = "tidy the go module graph"
+# The build context the Dockerfile copies the binary out of:
+# dist/images/linux/<arch>/tldr, the $TARGETPLATFORM/<binary> layout of
+# goreleaser's dockers_v2 context, so one Dockerfile serves both. The release
+# workflow's edge job runs it as patchy-publish's prepare step (CHANNEL=edge
+# stamps the edge version); locally, follow it with
+# `patchy build --all --dry-run` to build and scan the image.
+[images-context]
+description = "cross-compile the image binary into dist/images/ for patchy build"
 dir = "{{config_root}}"
-run = "go mod tidy"
+run = "./scripts/images-context.sh"
 
-[go-fmt]
-hide = true
+# Every combination the chart's templates branch on, rendered, so a broken
+# combination fails here instead of at install time. common's lint-helm
+# lints and kubescans the default render.
+[test-chart]
+description = "render the helm chart across its option combinations"
 dir = "{{config_root}}"
-run = ["go fmt ./...", "golangci-lint run --fix"]
-
-# golangci-lint + govulncheck on the host's GOOS (the server only ever runs
-# on linux, which the image build compiles).
-[go-lint]
-hide = true
-dir = "{{config_root}}"
-run = "{{config_root}}/.mise/archetypes/go/scripts/lint.sh"
-
-# gotestsum + race detector + coverage profile -> coverage/.
-[go-test]
-hide = true
-dir = "{{config_root}}"
-run = "{{config_root}}/.mise/archetypes/go/scripts/test.sh"
-
-[lint]
-description = "license, go, container, shell, workflow, prose and kustomize checks"
-run = [
-  { task = "license-check" },
-  { task = "go-lint" },
-  { task = "lint-containers" },
-  { task = "lint-shell" },
-  { task = "lint-workflows" },
-  { task = "lint-prose" },
-]
+run = "./scripts/test-chart.sh"
 
 [test]
-description = "go test the server, render + schema-validate the manifests, then terraform test the modules"
-run = [{ task = "go-test" }, { task = "test-manifests" }, { task = "test-modules" }]
+description = "run the unit tests with coverage, then render the chart"
+run = [{ task = "go-test" }, { task = "test-chart" }]
 
-# The harness renders through the archetype's Flux helpers
-# (.mise/archetypes/containers/scripts/flux-substitute.sh and kubeconform.sh).
-[test-manifests]
-description = "kustomize build, cluster-vars + tldr-vars substitution, resourceset render, kubeconform"
-dir = "{{config_root}}"
-run = "./scripts/validate.sh"
-
-# modules/aws and modules/google call the cluster modules' modules/application
-# from git, so init needs network (the providers are mocked, nothing else is
-# reached).
-[test-modules]
-description = "terraform test (mocked providers) for modules/aws and modules/google"
-dir = "{{config_root}}"
-run = """
-set -eu
-for dir in modules/aws modules/google; do
-  echo "==> $dir"
-  {{vars.terraform_binary}} -chdir="$dir" init -backend=false -input=false > /dev/null
-  {{vars.terraform_binary}} -chdir="$dir" validate
-  {{vars.terraform_binary}} -chdir="$dir" test
-done
-"""
-
-[fmt-terraform]
-hide = true
-dir = "{{config_root}}"
-run = "{{vars.terraform_binary}} fmt -recursive modules"
-
-[fmt]
-description = "format go, prose and terraform, inject license headers"
-run = [{ task = "go-fmt" }, { task = "fmt-prose" }, { task = "fmt-terraform" }, { task = "license" }]
-
-# Repo-local replacement for the toolchain's lint-kustomize: kubescape
-# fatals on directories that contain ONLY custom resources it cannot map, and
-# the workloads here are templated inside a ResourceSet, which it cannot see
-# into. The per-cloud trees carry the Namespace and (aws) the
-# CiliumNetworkPolicy beside the ResourceSets, which is what kubescape scores;
-# the workloads' security posture is held by the harness instead (PSS
-# restricted on the namespace, kubeconform on the rendered objects).
-[lint-kustomize]
-hide = true
-dir = "{{config_root}}"
-env = { KUBESCAPE_SEVERITY = "{{vars.kubescape_severity}}" }
-run = """
-set -eu
-export KUBECONFIG=/nonexistent
-for d in manifests/aws/ manifests/google/; do
-  echo "lint-kustomize: kubescape scan $d"
-  kubescape scan "$d" --logger warning --severity-threshold "${KUBESCAPE_SEVERITY:-high}" --exceptions .kubescape/exceptions.json
-done
-"""
-
-# The archetype's ci and pr, with the Go gates, harness and module tests
-# added: the reusable CI runs lint, test and build as jobs of their own.
-[ci]
-description = "the checks the reusable CI workflow runs"
-run = [{ task = "lint" }, { task = "test" }, { task = "build" }, { task = "docs-build" }]
-
-[pr]
-description = "full local gate before a pull request"
-run = [
-  { task = "tidy" },
-  { task = "fmt" },
-  { task = "lint" },
-  { task = "test" },
-  { task = "build" },
-  { task = "docs-build" },
-  { task = "commit" },
-]

@@ -1,14 +1,13 @@
 # Copyright 2026 BitWise Media Group Ltd
 # SPDX-License-Identifier: MIT
 
-# Continuous integration — thin caller for the org's reusable ci workflow (v7+:
-# installs the mise pins). It discovers the canonical tasks this repo defines and runs
-# `make lint` / `test` / `build` as one parallel job each: lint carries license
-# headers, prose, actionlint and the kustomize config scans; test is the
-# validation harness (kustomize build + cluster-vars substitution +
-# resourceset rendering + kubeconform) plus the terraform module test suites;
-# build renders the documentation site (zensical), so a broken page fails the
-# PR.
+# Continuous integration — thin caller for the org's reusable ci workflow. It runs
+# the canonical mise tasks (lint, test, build) as one parallel job each: lint is
+# golangci-lint + govulncheck for every GOOS the CLI ships to, hadolint + grype
+# over the Dockerfile's base image, helm lint + kubescape over the chart, and
+# the license, prose, shell and workflow checks; test is the Go unit tests and
+# the chart renders; build is the tldr binary. Then Codecov uploads from
+# coverage/ (emitted by `mise run test`).
 #
 # The reusable workflow is pinned to a full commit SHA (tag in the comment) so a
 # moved tag can never change what runs; Renovate keeps the pin fresh.
@@ -25,4 +24,4 @@ permissions:
 
 jobs:
     ci:
-        uses: bitwise-media-group/github-workflows/.github/workflows/ci.yaml@67215effe1e541e699905fb62b7a48b7293f935c # v8.3.0
+        uses: bitwise-media-group/github-workflows/.github/workflows/ci.yaml@c80b263c992374085ef31221ccaeddd765bf9445 # v8.5.1

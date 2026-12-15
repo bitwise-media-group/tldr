@@ -1,0 +1,46 @@
+# Copyright 2026 BitWise Media Group Ltd
+# SPDX-License-Identifier: MIT
+{{- if .Values.gke.healthCheckPolicy.enabled }}
+---
+# The GKE Gateway health-checks / by default, which tldr answers with a
+# sign-in redirect; point it at the readiness endpoint instead.
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: {{ include "tldr.fullname" . }}
+  labels:
+    {{- include "tldr.labels" (dict "root" $ "component" "server") | nindent 4 }}
+spec:
+  default:
+    config:
+      type: HTTP
+      httpHealthCheck:
+        portSpecification: USE_FIXED_PORT
+        port: 8080
+        requestPath: /_/readyz
+  targetRef:
+    group: ""
+    kind: Service
+    name: {{ include "tldr.fullname" . }}
+{{- end }}
+{{- if .Values.cilium.networkPolicy.enabled }}
+---
+# Admit the cluster's Cilium ingress (Gateway / Ingress) to the server pods.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "tldr.fullname" . }}-ingress
+  labels:
+    {{- include "tldr.labels" (dict "root" $ "component" "server") | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "tldr.selectorLabels" (dict "root" $ "component" "server") | nindent 6 }}
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+{{- end }}

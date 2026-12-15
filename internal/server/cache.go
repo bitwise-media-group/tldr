@@ -13,7 +13,7 @@ import (
 
 	"gocloud.dev/blob"
 
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/site"
+	"github.com/bitwise-media-group/tldr/internal/site"
 )
 
 // metaCache holds site pointers and the index for ttl, so a request costs no

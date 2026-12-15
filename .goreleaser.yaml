@@ -1,0 +1,260 @@
+# Copyright 2026 BitWise Media Group Ltd
+# SPDX-License-Identifier: MIT
+
+# GoReleaser config. Releases are cut by release-please: when its release PR
+# merges, the reusable release workflow (.github/workflows/release.yaml) pushes
+# the vX.Y.Z tag, leaves a draft GitHub release, and runs `mise run release
+# --draft`, which adopts that draft (use_existing_draft + mode: replace below).
+# Build locally without publishing via `mise run snapshot`.
+#
+# Produces cross-platform binary archives + checksums + SBOMs, keyless cosign
+# bundles over every binary, Developer ID-signed and notarized darwin
+# binaries, the ghcr.io/bitwise-media-group/tldr image (a multi-arch manifest
+# buildx assembles from the Dockerfile, cosign-signed), and a Homebrew cask for
+# the CLI pushed to bitwise-media-group/homebrew-tap. The helm chart is
+# published separately by .github/workflows/helm.yaml.
+version: 2
+
+# ^ref: https://goreleaser.com/errors/multiple-tokens/
+force_token: github
+
+# ^ref: https://goreleaser.com/customization/project/
+project_name: tldr
+
+# ^ref: https://goreleaser.com/customization/hooks/
+before:
+  hooks:
+    - go mod download
+
+# ^ref: https://goreleaser.com/customization/env/
+env:
+  - CGO_ENABLED=0
+
+# ^ref: https://goreleaser.com/customization/build/
+# One binary for every role: `tldr serve` and `tldr cleanup` run in the
+# cluster (linux only, from the image), `tldr publish` runs wherever a docs
+# site is built (CI runners and workstations), hence every desktop OS.
+builds:
+  - id: tldr
+    main: ./cmd/tldr
+    binary: tldr
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/bitwise-media-group/tldr/internal/version.Version={{ .Version }}
+      - -X github.com/bitwise-media-group/tldr/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/bitwise-media-group/tldr/internal/version.BuildDate={{ .Date }}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+# ^ref: https://goreleaser.com/customization/archive/
+archives:
+  - id: tldr
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .Binary }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+
+# ^ref: https://goreleaser.com/customization/checksum/
+checksum:
+  name_template: checksums.txt
+
+# ^ref: https://goreleaser.com/customization/package/dockers_v2/
+# The server image: a linux/amd64 + linux/arm64 manifest buildx assembles from
+# the binaries built above. Nothing is compiled inside docker; the Dockerfile
+# only COPYs $TARGETPLATFORM/tldr out of the generated build context.
+# `mise run release` pushes (the release workflow logs in to ghcr and sets up
+# buildx/QEMU); `mise run snapshot` builds per-arch local images without
+# pushing, and needs a running docker with buildx.
+dockers_v2:
+  - id: tldr
+    ids: [tldr]
+    dockerfile: Dockerfile
+    images:
+      - ghcr.io/bitwise-media-group/tldr
+    tags:
+      - v{{ .Version }}
+      - latest
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      # the source label is what links the ghcr package to this repository
+      org.opencontainers.image.source: https://github.com/bitwise-media-group/tldr
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.version: "{{ .Version }}"
+
+# ^ref: https://goreleaser.com/customization/docker_digests/
+# Writes dist/digests.txt, one `<hex digest>  <image:tag>` line per published
+# image in sha256sum format; the release workflow feeds it to actions/attest so
+# the image gets the same build-provenance attestation as checksums.txt.
+# Verify with:
+#   gh attestation verify --owner bitwise-media-group \
+#     oci://ghcr.io/bitwise-media-group/tldr:vX.Y.Z
+docker_digest:
+  name_template: digests.txt
+
+# ^ref: https://goreleaser.com/customization/sign/docker/
+# Keyless cosign signature over the pushed image's immutable digest, stored as
+# a sigstore bundle via the OCI referrers API (the format the clusters' kyverno
+# ImageValidatingPolicy reads). --use-signing-config=false only pins the v2
+# trust services (Fulcio + public Rekor v1), not the storage format. Runs only
+# on publish; `mise run snapshot` skips it (--skip=sign). Verify with:
+#   cosign verify ghcr.io/bitwise-media-group/tldr:vX.Y.Z \
+#     --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+#     --certificate-identity-regexp='^https://github.com/bitwise-media-group/github-workflows/'
+docker_signs:
+  - cmd: cosign
+    args:
+      - sign
+      - ${artifact}@${digest}
+      - --yes
+      - --use-signing-config=false
+    output: true
+
+# ^ref: https://goreleaser.com/customization/sign/notarize/
+# Developer ID signing + Apple notarization of the darwin binaries, done
+# cross-platform by goreleaser's embedded quill (no macOS runner); the pipe
+# only touches darwin artifacts, so it shares the one `tldr` build id.
+# Certificate and API key arrive as env from the reusable release workflow,
+# from the org secrets shared by every open-source repo that notarizes.
+# enabled: every real release notarizes and fails if the secrets are missing
+# (a published release is never un-notarized, which is what lets the cask
+# skip the quarantine workaround); a snapshot only does when MACOS_SIGN_P12 is
+# exported, so `mise run snapshot` stays offline.
+notarize:
+  macos:
+    - enabled: '{{ or (not .IsSnapshot) (isEnvSet "MACOS_SIGN_P12") }}'
+      ids: [tldr]
+      sign:
+        certificate: "{{ .Env.MACOS_SIGN_P12 }}"
+        password: "{{ .Env.MACOS_SIGN_PASSWORD }}"
+      notarize:
+        issuer_id: "{{ .Env.MACOS_NOTARY_ISSUER_ID }}"
+        key_id: "{{ .Env.MACOS_NOTARY_KEY_ID }}"
+        key: "{{ .Env.MACOS_NOTARY_KEY }}"
+        wait: true
+        timeout: 15m
+
+# ^ref: https://goreleaser.com/customization/sbom/
+sboms:
+  - artifacts: archive
+    # syft comes from the toolchain submodule's pins (.mise/); mise puts it on
+    # PATH for whoever runs goreleaser. It is a lazy mise shim that re-reads
+    # the repo's mise config, and goreleaser runs catalogers with a scrubbed
+    # env, which drops the trust the CI mise setup grants via env: pass that
+    # trust through. Both are unset locally, where `mise trust` state applies.
+    cmd: syft
+    env:
+      - MISE_TRUSTED_CONFIG_PATHS={{ envOrDefault "MISE_TRUSTED_CONFIG_PATHS" "" }}
+      - MISE_YES={{ envOrDefault "MISE_YES" "" }}
+    args:
+      - $artifact
+      - --output
+      - spdx-json=$document
+  # Keyless cosign bundles over every binary, hosted in the sboms pipe on
+  # purpose: it is the only OSS hook that both reaches the raw build binaries
+  # and runs AFTER notarize. binary_signs runs before notarize, which rewrites
+  # the darwin Mach-O in place, so its bundle would never verify against the
+  # shipped binary. Registered as SBOM-typed artifacts, the bundles upload
+  # under the names below and land in checksums.txt, so the SLSA attestation
+  # covers them too. The scrubbed env drops the GitHub Actions OIDC request
+  # variables, so they are passed through for keyless signing. Off in
+  # snapshots, like --skip=sign.
+  - id: cosign
+    artifacts: binary
+    ids: [tldr]
+    disable: "{{ .IsSnapshot }}"
+    cmd: cosign
+    documents:
+      - "{{ .Binary }}_{{ .Os }}_{{ .Arch }}.sigstore.json"
+    env:
+      - ACTIONS_ID_TOKEN_REQUEST_URL={{ envOrDefault "ACTIONS_ID_TOKEN_REQUEST_URL" "" }}
+      - ACTIONS_ID_TOKEN_REQUEST_TOKEN={{ envOrDefault "ACTIONS_ID_TOKEN_REQUEST_TOKEN" "" }}
+      - MISE_TRUSTED_CONFIG_PATHS={{ envOrDefault "MISE_TRUSTED_CONFIG_PATHS" "" }}
+      - MISE_YES={{ envOrDefault "MISE_YES" "" }}
+    args:
+      - sign-blob
+      - --bundle=$document
+      - $artifact
+      - --yes
+
+# ^ref: https://goreleaser.com/customization/publish/snapshots/
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot-{{ .ShortCommit }}"
+
+# ^ref: https://goreleaser.com/customization/publish/changelog/
+changelog:
+  sort: asc
+  use: github
+  format: "{{ .SHA }}: {{ .Message }}{{ if and (not .IsNightly) .Logins }} ({{ .Logins | englishJoin }}){{ end }}"
+  filters:
+    exclude:
+      - "^test"
+      - "^chore"
+      - "^build"
+  groups:
+    - title: "New Features"
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 100
+    - title: "Security Updates"
+      regexp: '^.*?sec(\(.+\))??!?:.+$'
+      order: 150
+    - title: "Bug Fixes"
+      regexp: '^.*?(fix|refactor)(\(.+\))??!?:.+$'
+      order: 200
+    - title: "Documentation Updates"
+      regexp: ^.*?docs?(\(.+\))??!?:.+$
+      order: 400
+    - title: Other Work
+      order: 9999
+
+# ^ref: https://goreleaser.com/customization/publish/scm/
+release:
+  github:
+    owner: bitwise-media-group
+    name: tldr
+  # The release-please job leaves a draft release named after the tag it
+  # pushes. Adopt that draft instead of creating a second release, swap its
+  # release-please notes for the grouped changelog above, and leave it a
+  # draft: the reusable release workflow runs GoReleaser with --draft and
+  # publishes it last, once the assets, cask and attestations land.
+  use_existing_draft: true
+  mode: replace
+
+# ^ref: https://goreleaser.com/customization/publish/homebrew_casks/
+# The CLI as a Homebrew cask, for publishing a docs site from a workstation
+# (`tldr publish`). The server runs from the image, not from a tap.
+homebrew_casks:
+  - name: tldr
+    binaries: [tldr]
+    homepage: https://github.com/bitwise-media-group/tldr
+    description: Publish documentation sites to a tldr bucket, and serve them behind an OIDC sign-in
+    # skip the tap push for snapshots and prereleases; publish on real tags
+    skip_upload: auto
+    repository:
+      owner: bitwise-media-group
+      name: homebrew-tap
+      # The cask lands as a pull request from bot/tldr-<tag> (bot/** is exempt
+      # from the org fork-only ruleset), never a push to main: the reusable
+      # release workflow merges it only after it publishes the draft release,
+      # so the tap never points at assets that do not exist yet. The token is
+      # a short-lived FF Merge App token the workflow mints for the tap alone.
+      branch: bot/tldr-{{ .Tag }}
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+      pull_request:
+        enabled: true
+        base:
+          owner: bitwise-media-group
+          name: homebrew-tap
+          branch: main

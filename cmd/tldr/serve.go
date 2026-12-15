@@ -14,9 +14,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/auth"
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/server"
-	"github.com/bitwise-media-group/technical-docs-app-manifests/internal/version"
+	"github.com/bitwise-media-group/tldr/internal/auth"
+	"github.com/bitwise-media-group/tldr/internal/server"
+	"github.com/bitwise-media-group/tldr/internal/version"
 )
 
 func serveCmd() *cobra.Command {
@@ -27,11 +27,12 @@ func serveCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
-		Short: "Serve the bucket's sites behind a dex sign-in",
+		Short: "Serve the bucket's sites behind an OIDC sign-in",
 		Long: `Serve every site in the bucket with GitHub Pages semantics, and an index of
-them at /. Every page needs a dex sign-in: the OIDC client (issuer, clientID,
-clientSecret) is read from the files of the mounted DexClient Secret in
---oidc-dir, and the redirect URI is <--external-url>/_/auth/callback.
+them at /. Every page needs an OIDC sign-in: the client (issuer, clientID,
+clientSecret) is read from the files of the Secret mounted at --oidc-dir
+(the one a DexClient writes, or any provider's), and the redirect URI is
+<--external-url>/_/auth/callback.
 
 /_/healthz and /_/readyz (the bucket is reachable) are unauthenticated.`,
 		Args: cobra.NoArgs,
@@ -93,9 +94,9 @@ clientSecret) is read from the files of the mounted DexClient Secret in
 	f.StringVar(&bucketURL, "bucket", "", "bucket URL: gs://<bucket>, s3://<bucket>?region=<region>, file:///<dir>")
 	f.StringVar(&externalURL, "external-url", "", "the origin users reach tldr at, e.g. https://oss.example.com")
 	f.StringVar(&oidcDir, "oidc-dir", "/etc/tldr/oidc",
-		"directory holding the DexClient Secret's issuer, clientID and clientSecret files")
+		"directory holding the OIDC client's issuer, clientID and clientSecret files")
 	f.StringVar(&allowedGroups, "allowed-groups", "",
-		"comma-separated groups allowed to sign in; empty allows every dex user")
+		"comma-separated groups allowed to sign in; empty allows every signed-in user")
 	f.DurationVar(&pointerTTL, "pointer-ttl", 30*time.Second, "how long site.json and the index are cached")
 	f.DurationVar(&sessionTTL, "session-ttl", time.Hour, "how long a sign-in lasts")
 	f.BoolVar(&insecureNoAuth, "insecure-no-auth", false,

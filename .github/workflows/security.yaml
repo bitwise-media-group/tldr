@@ -6,8 +6,7 @@
 # every push and pull request plus a weekly scheduled run so newly published
 # queries reach already-merged code.
 #
-# languages is pinned to "actions": the repo is kubernetes yaml, terraform and one bash
-# script - there is no Go or JavaScript product code to scan.
+# languages: the tldr Go module and the GitHub Actions workflows.
 #
 # The reusable workflow is pinned to a full commit SHA (tag in the comment) so a
 # moved tag can never change what runs; Renovate keeps the pin fresh.
@@ -33,6 +32,6 @@ permissions:
 
 jobs:
     analyze:
-        uses: bitwise-media-group/github-workflows/.github/workflows/security.yaml@67215effe1e541e699905fb62b7a48b7293f935c # v8.3.0
+        uses: bitwise-media-group/github-workflows/.github/workflows/security.yaml@c80b263c992374085ef31221ccaeddd765bf9445 # v8.5.1
         with:
-            languages: actions
+            languages: actions,go

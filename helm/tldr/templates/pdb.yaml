@@ -1,0 +1,15 @@
+# Copyright 2026 BitWise Media Group Ltd
+# SPDX-License-Identifier: MIT
+{{- if .Values.server.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "tldr.fullname" . }}
+  labels:
+    {{- include "tldr.labels" (dict "root" $ "component" "server") | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.server.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "tldr.selectorLabels" (dict "root" $ "component" "server") | nindent 6 }}
+{{- end }}

@@ -1,27 +1,18 @@
 # Copyright 2026 BitWise Media Group Ltd
 # SPDX-License-Identifier: MIT
 #
-# technical-docs-app-manifests consumes the shared toolchain
-# (bitwise-media-group/toolchain) as the .mise/ submodule: mise loads its
-# config.toml natively as .mise/config.toml (the pinned tools and the [vars]
-# knob defaults), and this file selects the task files. The containers
-# archetype builds the tldr server image and packages the manifests artifact
-# with `patchy build` (patchy.yaml), and pins everything the validation
-# harness needs - kustomize, kubeconform, yq, flux-operator, kubescape,
-# terraform - as shared pins, as are golangci-lint and gotestsum. The server's
-# Go and govulncheck are pinned below (locked in mise.lock), as every Go repo
-# pins them: govulncheck must be `go install`ed by the same Go the server
-# builds with, and the Dockerfile's builder image tracks the same Go. tasks.toml adds the Go gates (the go archetype's
-# scripts, which archetypes cannot stack to provide), the harness and the
-# module tests; the Makefile is a thin forwarder
-# (.mise/archetypes/containers/include.mk).
-
-[task_config]
-# common (prose fmt/lint + license, container, shell and workflow lint, the
-# docs site), then the containers archetype (build, publish, the rollups),
-# then the repo-local tasks; tasks.toml is included LAST so its same-named
-# tasks (lint, lint-kustomize, fmt, test, ci, pr) win over both.
-includes = [".mise/common/tasks.toml", ".mise/archetypes/containers/tasks.toml", "tasks.toml"]
+# tldr consumes the shared toolchain (bitwise-media-group/toolchain) as the
+# .mise/ submodule: pinned tools come from its config.toml (loaded natively as
+# .mise/config.toml), the shared tasks from common/ and the go archetype, and
+# the Makefile is a thin forwarder (.mise/archetypes/go/include.mk). The Go
+# runtime and govulncheck are pinned below (locked in mise.lock): govulncheck
+# must be `go install`ed by the same Go the binary builds with. Structural
+# knobs live in [vars]; repo-local tasks (the image build context, the chart
+# renders, the docs) live in tasks.toml.
+#
+# Releases are goreleaser's (.goreleaser.yaml: binaries, archives, the
+# Homebrew cask and the ghcr image); the chart is published by
+# .github/workflows/helm.yaml; edge images go through patchy (patchy.yaml).
 
 [settings]
 lockfile = true
@@ -29,3 +20,20 @@ lockfile = true
 [tools]
 go = "1.27.5"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.8.0"
+
+[vars]
+app = "tldr"
+app_pkg = "./cmd/tldr"
+# The server only ever runs on linux, but the CLI (tldr publish) ships for
+# every desktop OS, so lint and test cover all three.
+goos = "linux darwin windows"
+
+[task_config]
+# common first, then exactly one archetype, then the repo-local tasks.toml,
+# included LAST so its same-named tasks (test, ci, pr) replace the
+# archetype's.
+includes = [
+  ".mise/common/tasks.toml",
+  ".mise/archetypes/go/tasks.toml",
+  "tasks.toml",
+]

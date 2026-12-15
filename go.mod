@@ -1,4 +1,4 @@
-module github.com/bitwise-media-group/technical-docs-app-manifests
+module github.com/bitwise-media-group/tldr
 
 go 1.27.5
 
