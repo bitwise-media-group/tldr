@@ -30,6 +30,9 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"golang.org/x/oauth2"
 
 	"github.com/bitwise-media-group/tldr/internal/ui"
@@ -45,6 +48,13 @@ const (
 	loginCookie   = "tldr_login"
 	loginTTL      = 10 * time.Minute
 )
+
+// signIns counts completed callbacks by result: ok, denied (outside every
+// allowed group) or failed (anything else: an expired login, a bad token).
+var signIns, _ = otel.Meter("github.com/bitwise-media-group/tldr/internal/auth").Int64Counter(
+	"tldr.auth.sign_ins",
+	metric.WithDescription("Sign-in callbacks, by result: ok, denied or failed."),
+	metric.WithUnit("{sign-in}"))
 
 // Config configures an Authenticator.
 type Config struct {
@@ -277,7 +287,7 @@ func (a *Authenticator) grant(groups []string) []string {
 func (a *Authenticator) begin(w http.ResponseWriter, r *http.Request) {
 	oc, _, err := a.provider(r.Context())
 	if err != nil {
-		a.log.Error("oidc discovery failed", "err", err)
+		a.log.ErrorContext(r.Context(), "oidc discovery failed", slog.Any("err", err))
 		notice(w, r, ui.Notice{
 			Status: http.StatusServiceUnavailable, Title: "Sign-in unavailable",
 			Message: ui.Textf("The identity provider could not be reached. Try again shortly."),
@@ -293,7 +303,7 @@ func (a *Authenticator) begin(w http.ResponseWriter, r *http.Request) {
 		Expires:  a.cfg.Now().Add(loginTTL),
 	}
 	if err := a.set(w, loginCookie, CallbackPath, l, loginTTL); err != nil {
-		a.log.Error("seal login cookie", "err", err)
+		a.log.ErrorContext(r.Context(), "seal login cookie", slog.Any("err", err))
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -303,7 +313,8 @@ func (a *Authenticator) begin(w http.ResponseWriter, r *http.Request) {
 
 func (a *Authenticator) callback(w http.ResponseWriter, r *http.Request) {
 	fail := func(status int, msg string, err error) {
-		a.log.Warn("sign-in failed", "reason", msg, "err", err)
+		a.log.WarnContext(r.Context(), "sign-in failed", slog.String("reason", msg), slog.Any("err", err))
+		signIns.Add(r.Context(), 1, metric.WithAttributes(attribute.String("result", "failed")))
 		n := ui.Notice{
 			Status: status, Title: "Sign-in failed", Message: ui.Textf("%s", msg),
 			Actions: []ui.Action{{Text: "Try again", Href: "/", Primary: true}},
@@ -368,7 +379,9 @@ func (a *Authenticator) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.allowed(claims.Groups) {
-		a.log.Info("sign-in denied by group", "sub", idt.Subject, "email", claims.Email)
+		a.log.InfoContext(r.Context(), "sign-in denied by group",
+			slog.String("sub", idt.Subject), slog.String("email", claims.Email))
+		signIns.Add(r.Context(), 1, metric.WithAttributes(attribute.String("result", "denied")))
 		denied(w, r, claims.Email, false)
 		return
 	}
@@ -379,11 +392,12 @@ func (a *Authenticator) callback(w http.ResponseWriter, r *http.Request) {
 		Expires: a.cfg.Now().Add(a.cfg.SessionTTL),
 	}
 	if err := a.set(w, sessionCookie, "/", s, a.cfg.SessionTTL); err != nil {
-		a.log.Error("seal session cookie", "err", err)
+		a.log.ErrorContext(r.Context(), "seal session cookie", slog.Any("err", err))
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	a.log.Info("signed in", "sub", s.Subject, "email", s.Email)
+	a.log.InfoContext(r.Context(), "signed in", slog.String("sub", s.Subject), slog.String("email", s.Email))
+	signIns.Add(r.Context(), 1, metric.WithAttributes(attribute.String("result", "ok")))
 	http.Redirect(w, r, SafeReturn(l.Return), http.StatusFound)
 }
 
@@ -460,7 +474,7 @@ func SessionFrom(ctx context.Context) (*Session, bool) {
 // signedIn is whether the account holds a tldr session it could sign out of.
 func denied(w http.ResponseWriter, r *http.Request, email string, signedIn bool) {
 	n := ui.Notice{
-		Chrome: ui.Chrome{SignedIn: signedIn, Email: email},
+		SignedIn: signedIn, Email: email,
 		Status: http.StatusForbidden, Title: "Access denied",
 		Message: ui.Textf("Your account is not in a group allowed to read this documentation."),
 	}

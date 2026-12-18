@@ -166,8 +166,10 @@ func TestTraversalAndReserved(t *testing.T) {
 			t.Errorf("%q: leaked an object outside the deploy", p)
 		}
 	}
-	// percent-encoded NUL, backslash and dot-dot arrive decoded
-	for _, p := range []string{"/docs/%00", "/docs/a%5Cb", "/docs/%2E%2E/secret.txt"} {
+	// percent-encoded NUL, backslash and dot-dot arrive decoded; so do bytes
+	// that are not UTF-8, which no bucket takes as a key (found by FuzzServe:
+	// they were a 502 and an error log)
+	for _, p := range []string{"/docs/%00", "/docs/a%5Cb", "/docs/%2E%2E/secret.txt", "/docs/%E2", "/%FF/"} {
 		if w := do(s, http.MethodGet, p); w.Code != http.StatusBadRequest {
 			t.Errorf("%q: status = %d, want 400", p, w.Code)
 		}

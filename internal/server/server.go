@@ -21,15 +21,17 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 	"time"
+	"unicode/utf8"
 
+	"go.opentelemetry.io/otel/attribute"
 	"gocloud.dev/blob"
 	"gocloud.dev/gcerrors"
 
@@ -63,7 +65,7 @@ type Options struct {
 	Now func() time.Time
 }
 
-// Server is the tldr HTTP handler.
+// Server is the tldr HTTP handler. Serve Handler() for telemetry.
 type Server struct {
 	bucket     *blob.Bucket
 	bucketName string
@@ -90,7 +92,7 @@ func New(o Options) *Server {
 		bucket:     o.Bucket,
 		bucketName: bucketName(o.BucketURL),
 		keep:       o.CleanupKeep,
-		cache:      newMetaCache(o.Bucket, o.PointerTTL, o.Now),
+		cache:      newMetaCache(o.Bucket, o.PointerTTL, o.Now, newMetrics()),
 		log:        o.Logger,
 		auth:       o.Auth,
 		now:        o.Now,
@@ -140,9 +142,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // safePath rejects what a cleaned path could hide: NUL and other control
 // bytes, backslashes (a path separator to some backends and browsers), and
 // any "." or ".." segment. Empty segments ("//") are tolerated and collapsed
-// by the resolver.
+// by the resolver. It also rejects invalid UTF-8 (/%E2): no bucket accepts
+// such a key, and the error would otherwise be a 502 and an error log.
 func safePath(p string) bool {
-	if p == "" || p[0] != '/' {
+	if p == "" || p[0] != '/' || !utf8.ValidString(p) {
 		return false
 	}
 	for i := 0; i < len(p); i++ {
@@ -164,7 +167,7 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	ok, err := s.bucket.IsAccessible(ctx)
 	if err != nil || !ok {
-		s.log.Warn("bucket not accessible", "err", err)
+		s.log.WarnContext(ctx, "bucket not accessible", slog.Any("err", err))
 		http.Error(w, "bucket not accessible", http.StatusServiceUnavailable)
 		return
 	}
@@ -201,6 +204,7 @@ func (s *Server) servePage(w http.ResponseWriter, r *http.Request) {
 		s.renderNoSite(w, r, name)
 		return
 	}
+	annotate(r.Context(), attribute.String("tldr.site", name), attribute.String("tldr.deploy", meta.Deploy))
 	if !hasSlash {
 		redirect(w, r, "/"+name+"/")
 		return
@@ -299,6 +303,7 @@ func (s *Server) serveObject(w http.ResponseWriter, r *http.Request, key string,
 	} else {
 		h.Set("Cache-Control", "private, no-cache")
 	}
+	annotate(r.Context(), attribute.String("tldr.object", key))
 	h.Set("Content-Length", fmt.Sprint(attrs.Size))
 	if r.Method == http.MethodHead {
 		w.WriteHeader(status)
@@ -312,9 +317,23 @@ func (s *Server) serveObject(w http.ResponseWriter, r *http.Request, key string,
 	}
 	defer func() { _ = rd.Close() }()
 	w.WriteHeader(status)
-	if _, err := io.Copy(w, rd); err != nil {
-		s.log.Debug("copy aborted", "key", key, "err", err)
+	if _, err := copyBody(w, rd); err != nil {
+		s.log.DebugContext(r.Context(), "copy aborted", slog.String("key", key), slog.Any("err", err))
 	}
+}
+
+// copyBufs are the buffers responses are copied through.
+var copyBufs = sync.Pool{New: func() any { b := make([]byte, 32<<10); return &b }}
+
+// copyBody streams an object to w through a pooled 32 KiB buffer. io.Copy
+// would hand the copy to blob.Reader.WriteTo, which allocates a fresh 1 MiB
+// buffer whenever w is not an io.ReaderFrom (any wrapper that hides it):
+// 300 MiB in flight for 300 concurrent readers, past the chart's memory
+// limit. Hiding WriteTo bounds a response's memory whatever wraps w.
+func copyBody(w io.Writer, r io.Reader) (int64, error) {
+	buf := copyBufs.Get().(*[]byte)
+	defer copyBufs.Put(buf)
+	return io.CopyBuffer(w, struct{ io.Reader }{r}, *buf)
 }
 
 // quoteETag makes a backend's ETag a valid HTTP entity tag.
@@ -363,10 +382,10 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request, name string, m
 // fail answers a request the bucket failed: a page for a navigation, plain
 // text for anything else (an image, a script, a JSON fetch).
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, context.Canceled) {
+	if canceled(err) {
 		return
 	}
-	s.log.Error("bucket error", "err", err)
+	s.log.ErrorContext(r.Context(), "bucket error", slog.String("path", r.URL.Path), slog.Any("err", err))
 	if mode := r.Header.Get("Sec-Fetch-Mode"); (mode == "" || mode == "navigate") && !isAPI(r.URL.Path) {
 		s.renderUnavailable(w, r, http.StatusBadGateway)
 		return

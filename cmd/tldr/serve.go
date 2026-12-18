@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"github.com/bitwise-media-group/tldr/internal/auth"
 	"github.com/bitwise-media-group/tldr/internal/server"
@@ -35,7 +36,10 @@ clientSecret) is read from the files of the Secret mounted at --oidc-dir
 (the one a DexClient writes, or any provider's), and the redirect URI is
 <--external-url>/_/auth/callback.
 
-/_/healthz and /_/readyz (the bucket is reachable) are unauthenticated.`,
+/_/healthz and /_/readyz (the bucket is reachable) are unauthenticated.
+
+Every request is traced and measured (http.server.*) once an OTLP endpoint
+or exporter is configured: see tldr --help.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -61,6 +65,9 @@ clientSecret) is read from the files of the Secret mounted at --oidc-dir
 				cfg.AllowedGroups = splitList(allowedGroups)
 				cfg.SessionTTL = sessionTTL
 				cfg.Logger = log
+				// Discovery and the code exchange show up in the trace of the
+				// request that made them.
+				cfg.HTTPClient = &http.Client{Timeout: 10 * time.Second, Transport: otelhttp.NewTransport(http.DefaultTransport)}
 				if authn, err = auth.New(cfg); err != nil {
 					return err
 				}
@@ -71,13 +78,14 @@ clientSecret) is read from the files of the Secret mounted at --oidc-dir
 				Handler: server.New(server.Options{
 					Bucket: bucket, BucketURL: bucketURL, CleanupKeep: cleanupKeep,
 					Auth: authn, PointerTTL: pointerTTL, Logger: log,
-				}),
+				}).Handler(),
 				ReadHeaderTimeout: 10 * time.Second,
 				IdleTimeout:       120 * time.Second,
 			}
 			errc := make(chan error, 1)
 			go func() { errc <- srv.ListenAndServe() }()
-			log.Info("serving", "addr", listen, "version", version.Version, "auth", authn != nil)
+			log.Info("serving", slog.String("addr", listen), slog.String("version", version.Version),
+				slog.Bool("auth", authn != nil))
 			select {
 			case err := <-errc:
 				return err

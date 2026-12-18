@@ -20,7 +20,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"regexp"
 	"sort"
 	"strings"
@@ -158,23 +157,46 @@ func ListDeploys(ctx context.Context, b *blob.Bucket, name string) ([]string, er
 
 func listDirs(ctx context.Context, b *blob.Bucket, prefix string, keep func(string) bool) ([]string, error) {
 	var out []string
-	it := b.List(&blob.ListOptions{Prefix: prefix, Delimiter: "/"})
-	for {
-		obj, err := it.Next(ctx)
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("list %s: %w", prefix, err)
-		}
+	err := List(ctx, b, &blob.ListOptions{Prefix: prefix, Delimiter: "/"}, func(obj *blob.ListObject) error {
 		if !obj.IsDir {
-			continue
+			return nil
 		}
 		name := strings.TrimSuffix(strings.TrimPrefix(obj.Key, prefix), "/")
 		if keep(name) {
 			out = append(out, name)
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list %s: %w", prefix, err)
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// listPageSize is the most a backend returns in one list call: 1000 on GCS
+// and S3 alike.
+const listPageSize = 1000
+
+// List calls fn for every object (or, with a delimiter, directory) under
+// opts, a page at a time. Use it rather than Bucket.List: the Go CDK traces
+// and measures ListPage, one span and one gocloud.dev/blob/latency count per
+// call billed, but not the iterator's pages.
+func List(ctx context.Context, b *blob.Bucket, opts *blob.ListOptions, fn func(*blob.ListObject) error) error {
+	token := blob.FirstPageToken
+	for {
+		objs, next, err := b.ListPage(ctx, token, listPageSize, opts)
+		if err != nil {
+			return err
+		}
+		for _, o := range objs {
+			if err := fn(o); err != nil {
+				return err
+			}
+		}
+		if len(next) == 0 {
+			return nil
+		}
+		token = next
+	}
 }

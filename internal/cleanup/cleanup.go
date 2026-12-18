@@ -18,11 +18,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"sort"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 	"gocloud.dev/blob"
 	"golang.org/x/sync/errgroup"
 
@@ -53,8 +56,13 @@ type Deletion struct {
 	Objects int
 }
 
+var tracer = otel.Tracer("github.com/bitwise-media-group/tldr/internal/cleanup")
+
 // Run prunes every site in the bucket.
-func Run(ctx context.Context, o Options) ([]Deletion, error) {
+func Run(ctx context.Context, o Options) (dels []Deletion, err error) {
+	ctx, span := tracer.Start(ctx, "cleanup", trace.WithAttributes(
+		attribute.Int("tldr.cleanup.keep", o.Keep), attribute.Bool("tldr.cleanup.dry_run", o.DryRun)))
+	defer func() { end(span, err, attribute.Int("tldr.cleanup.deletions", len(dels))) }()
 	if o.Keep < 0 {
 		return nil, errors.New("keep must not be negative")
 	}
@@ -70,13 +78,29 @@ func Run(ctx context.Context, o Options) ([]Deletion, error) {
 	}
 	var out []Deletion
 	for _, name := range sites {
-		dels, err := pruneSite(ctx, o, name)
+		dels, err := pruneSiteTraced(ctx, o, name)
 		if err != nil {
 			return out, fmt.Errorf("site %s: %w", name, err)
 		}
 		out = append(out, dels...)
 	}
 	return out, nil
+}
+
+func pruneSiteTraced(ctx context.Context, o Options, name string) (dels []Deletion, err error) {
+	ctx, span := tracer.Start(ctx, "cleanup site", trace.WithAttributes(attribute.String("tldr.site", name)))
+	defer func() { end(span, err, attribute.Int("tldr.cleanup.deletions", len(dels))) }()
+	return pruneSite(ctx, o, name)
+}
+
+// end closes a span with the result of the work it covered.
+func end(span trace.Span, err error, kv ...attribute.KeyValue) {
+	span.SetAttributes(kv...)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+	}
+	span.End()
 }
 
 type deploy struct {
@@ -91,7 +115,8 @@ func pruneSite(ctx context.Context, o Options, name string) ([]Deletion, error) 
 	if err != nil && !abandoned {
 		// An unreadable pointer is not an absent one: deleting on a guess
 		// could remove the live deploy. Leave the site alone.
-		o.Logger.Warn("skipping site with unreadable site.json", "site", name, "err", err)
+		o.Logger.WarnContext(ctx, "skipping site with unreadable site.json",
+			slog.String("site", name), slog.Any("err", err))
 		return nil, nil
 	}
 	ids, err := site.ListDeploys(ctx, o.Bucket, name)
@@ -125,7 +150,8 @@ func pruneSite(ctx context.Context, o Options, name string) ([]Deletion, error) 
 			limit = o.AbandonedAfter
 		}
 		if age := now.Sub(d.newest); age < limit {
-			o.Logger.Debug("keeping young deploy", "site", name, "deploy", id, "age", age, "reason", reason)
+			o.Logger.DebugContext(ctx, "keeping young deploy", slog.String("site", name), slog.String("deploy", id),
+				slog.Duration("age", age), slog.String("reason", reason))
 			continue
 		}
 		del := Deletion{Site: name, Deploy: id, Reason: reason, Objects: len(d.keys)}
@@ -134,8 +160,8 @@ func pruneSite(ctx context.Context, o Options, name string) ([]Deletion, error) 
 				return out, fmt.Errorf("delete deploy %s: %w", id, err)
 			}
 		}
-		o.Logger.Info("pruned deploy", "site", name, "deploy", id, "reason", reason,
-			"objects", del.Objects, "dry_run", o.DryRun)
+		o.Logger.InfoContext(ctx, "pruned deploy", slog.String("site", name), slog.String("deploy", id),
+			slog.String("reason", reason), slog.Int("objects", del.Objects), slog.Bool("dry_run", o.DryRun))
 		out = append(out, del)
 	}
 	return out, nil
@@ -143,19 +169,15 @@ func pruneSite(ctx context.Context, o Options, name string) ([]Deletion, error) 
 
 func inspect(ctx context.Context, b *blob.Bucket, name, id string) (*deploy, error) {
 	d := &deploy{id: id}
-	it := b.List(&blob.ListOptions{Prefix: site.DeployPrefix(name, id)})
-	for {
-		obj, err := it.Next(ctx)
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, err
-		}
+	err := site.List(ctx, b, &blob.ListOptions{Prefix: site.DeployPrefix(name, id)}, func(obj *blob.ListObject) error {
 		d.keys = append(d.keys, obj.Key)
 		if obj.ModTime.After(d.newest) {
 			d.newest = obj.ModTime
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	if d.newest.IsZero() {
 		// no objects carried a time: fall back to the id's

@@ -20,6 +20,10 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 	"gocloud.dev/blob"
 	"golang.org/x/sync/errgroup"
 
@@ -53,8 +57,26 @@ type Result struct {
 	Bytes  int64
 }
 
+var tracer = otel.Tracer("github.com/bitwise-media-group/tldr/internal/publish")
+
 // Run uploads opts.Dir as a new deploy and points opts.Site at it.
-func Run(ctx context.Context, opts Options) (*Result, error) {
+func Run(ctx context.Context, opts Options) (res *Result, err error) {
+	ctx, span := tracer.Start(ctx, "publish", trace.WithAttributes(attribute.String("tldr.site", opts.Site)))
+	defer func() {
+		if res != nil {
+			span.SetAttributes(attribute.String("tldr.deploy", res.Deploy),
+				attribute.Int64("tldr.publish.files", res.Files), attribute.Int64("tldr.publish.bytes", res.Bytes))
+		}
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+		}
+		span.End()
+	}()
+	return run(ctx, opts)
+}
+
+func run(ctx context.Context, opts Options) (*Result, error) {
 	if err := site.ValidName(opts.Site); err != nil {
 		return nil, err
 	}
