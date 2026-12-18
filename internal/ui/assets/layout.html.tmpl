@@ -1,0 +1,39 @@
+{{- /* Copyright 2026 BitWise Media Group Ltd. SPDX-License-Identifier: MIT */ -}}
+
+{{- /* The head, header and footer every page shares. */ -}}
+
+{{define "head"}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.PageTitle}}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 5.5 9.5 8.5 3 11.5Z' fill='%233ddc97'/%3E%3Crect x='12' y='6' width='17' height='5' rx='1.6' fill='%233ddc97'/%3E%3Crect x='12' y='13.5' width='17' height='5' rx='1.6' fill='%235aa2ff' opacity='.75'/%3E%3Crect x='12' y='21' width='17' height='5' rx='1.6' fill='%235aa2ff' opacity='.4'/%3E%3C/svg%3E">
+<script>{{.ThemeJS}}</script>
+<style>{{.CSS}}</style>
+{{end}}
+
+{{- /* The mark: three deploys stacked, the pointer on the live one. */ -}}
+{{define "mark"}}<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M3 5.5 9.5 8.5 3 11.5Z" fill="var(--tldr-green)"/><rect x="12" y="6" width="17" height="5" rx="1.6" fill="var(--tldr-green)"/><rect x="12" y="13.5" width="17" height="5" rx="1.6" fill="var(--tldr-blue)" opacity="0.75"/><rect x="12" y="21" width="17" height="5" rx="1.6" fill="var(--tldr-blue)" opacity="0.4"/></svg>{{end}}
+
+{{define "header"}}
+<header class="tldr-top">
+  <div class="tldr-wrap tldr-top__bar">
+    <a class="tldr-brand" href="/" aria-label="Documentation index">{{template "mark"}}<span class="tldr-brand__word">tldr</span></a>
+    <span class="tldr-top__spacer"></span>
+    {{- if and .SignedIn .Email}}<span class="tldr-top__who">{{.Email}}</span>{{end}}
+    <button type="button" class="tldr-theme" data-theme-toggle aria-label="Switch between light and dark">
+      <svg class="tldr-theme__moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      <svg class="tldr-theme__sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    </button>
+    {{- if .SignedIn}}<a class="tldr-top__out" href="/_/auth/logout">Sign out</a>{{end}}
+  </div>
+</header>
+{{end}}
+
+{{define "footer"}}
+<footer class="tldr-foot">
+  <div class="tldr-wrap">
+    <span>Served by tldr {{.Version}}{{if .Bucket}} from <code>{{.Bucket}}</code>{{end}}. Publish with <code>tldr publish</code>.</span>
+    {{- if .Reader}}<a href="/_/sites.json">Every site as JSON</a>{{end}}
+  </div>
+</footer>
+{{end}}

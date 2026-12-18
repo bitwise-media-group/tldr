@@ -21,16 +21,17 @@ reference.
 Serve every site in the bucket with GitHub Pages semantics, and an index of them at `/`, behind an OIDC sign-in. See
 [Serving & sign-in](../concepts/serving.md).
 
-| Flag                 | Default          | Meaning                                                                                                               |
-| -------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `--bucket`           |                  | the bucket URL                                                                                                        |
-| `--listen`           | `:8080`          | listen address                                                                                                        |
-| `--external-url`     |                  | the origin users reach tldr at, e.g. `https://docs.example.com`; the redirect URI is `<external-url>/_/auth/callback` |
-| `--oidc-dir`         | `/etc/tldr/oidc` | directory holding the OIDC client's `issuer`, `clientID` and `clientSecret` files                                     |
-| `--allowed-groups`   |                  | comma-separated groups allowed to sign in; empty allows every user                                                    |
-| `--pointer-ttl`      | `30s`            | how long `site.json` and the index are cached                                                                         |
-| `--session-ttl`      | `1h`             | how long a sign-in lasts                                                                                              |
-| `--insecure-no-auth` | `false`          | serve without authentication; development only, and refused unless `--listen` is a loopback address                   |
+| Flag                 | Default          | Meaning                                                                                                                              |
+| -------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `--bucket`           |                  | the bucket URL                                                                                                                       |
+| `--listen`           | `:8080`          | listen address                                                                                                                       |
+| `--external-url`     |                  | the origin users reach tldr at, e.g. `https://docs.example.com`; the redirect URI is `<external-url>/_/auth/callback`                |
+| `--oidc-dir`         | `/etc/tldr/oidc` | directory holding the OIDC client's `issuer`, `clientID` and `clientSecret` files                                                    |
+| `--allowed-groups`   |                  | comma-separated groups allowed to sign in; empty allows every user                                                                   |
+| `--pointer-ttl`      | `30s`            | how long `site.json` and the index are cached                                                                                        |
+| `--session-ttl`      | `1h`             | how long a sign-in lasts                                                                                                             |
+| `--cleanup-keep`     | `3`              | the `--keep` the cleanup job runs with, so the index's deploy history can say what it deletes; `-1` when cleanup runs some other way |
+| `--insecure-no-auth` | `false`          | serve without authentication; development only, and refused unless `--listen` is a loopback address                                  |
 
 `/_/healthz` and `/_/readyz` (the bucket is reachable) are unauthenticated. `SIGTERM` drains in-flight requests for up
 to 20 seconds.

@@ -1,0 +1,110 @@
+{{- /* Copyright 2026 BitWise Media Group Ltd. SPDX-License-Identifier: MIT */ -}}
+
+{{- /*
+The directory at /. The server renders every site A to Z, so the page works
+without the script; index.js adds the address search, the order and Stale
+controls, and the deploy history drawer.
+*/ -}}
+<!doctype html>
+<html lang="en">
+<head>
+{{template "head" .}}
+</head>
+<body>
+{{template "header" .}}
+<main class="tldr-wrap">
+  {{- if .Groups}}
+  <section class="tldr-address">
+    <label class="tldr-address__label" for="tldr-q">Type a site’s name or anything it covers. <kbd>/</kbd> comes back here from anywhere on the page.</label>
+    <div class="tldr-address__field">
+      <span class="tldr-address__host" aria-hidden="true">{{.Host}}/</span>
+      <input id="tldr-q" class="tldr-address__input" type="search" autocomplete="off" spellcheck="false" placeholder="&lt;site&gt;" aria-controls="tldr-dir">
+      <button type="button" class="tldr-address__clear" id="tldr-clear" aria-label="Clear" hidden>{{template "icon-x"}}</button>
+    </div>
+    <p class="tldr-address__hint" id="tldr-hint" aria-live="polite"></p>
+  </section>
+
+  <section class="tldr-recent" id="tldr-recent" aria-labelledby="tldr-recent-title">
+    <h2 class="tldr-recent__title" id="tldr-recent-title">Recently published</h2>
+    <ol>
+      {{- range .Recent}}
+      <li><a href="{{.Path}}">{{.Title}}</a><time datetime="{{.ISO}}">{{.Ago}}</time></li>
+      {{- end}}
+    </ol>
+  </section>
+
+  <div class="tldr-controls">
+    <p class="tldr-controls__count" id="tldr-count">{{.Count}} site{{if ne .Count 1}}s{{end}}</p>
+    <div class="tldr-controls__set" id="tldr-controls" hidden>
+      <div class="tldr-seg" role="group" aria-label="Order">
+        <button type="button" data-sort="name" aria-pressed="true">A to Z</button>
+        <button type="button" data-sort="updated" aria-pressed="false">Recently published</button>
+      </div>
+      <div class="tldr-seg" role="group" aria-label="Show">
+        <button type="button" data-stale="all" aria-pressed="true">All</button>
+        <button type="button" data-stale="only" aria-pressed="false">Stale ({{.Stale}})</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tldr-dir" id="tldr-dir">
+    {{- range .Groups}}
+    <section class="tldr-group" aria-label="{{.Key}}">
+      <h2 class="tldr-group__key">{{.Key}}</h2>
+      <ul class="tldr-rows">
+        {{- range .Rows}}
+        <li id="tldr-site-{{.Name}}" data-name="{{.Name}}" data-title="{{.Title}}" data-path="{{.Path}}" data-search="{{.Search}}" data-updated="{{.Unix}}"{{if .Stale}} data-stale{{end}}>
+          <div class="tldr-row">
+            <div class="tldr-row__name">
+              <a class="tldr-row__title" href="{{.Path}}" data-hit>{{.Title}}</a>
+              <span class="tldr-row__path" data-hit>{{.Path}}</span>
+            </div>
+            <p class="tldr-row__desc" data-hit>{{.Description}}</p>
+            {{- if .Stale}}
+            <span class="tldr-row__live tldr-live tldr-live--stale"><span class="tldr-live__dot" aria-hidden="true"></span>Last published {{.Date}}</span>
+            {{- else}}
+            <span class="tldr-row__live tldr-live">
+              <span class="tldr-live__dot" aria-hidden="true"></span>
+              <span class="tldr-sr">Live deploy</span>
+              <span class="tldr-live__sha">{{.Commit}}</span>
+              <time datetime="{{.ISO}}" title="{{.Date}}, {{.Time}}">{{.Ago}}</time>
+            </span>
+            {{- end}}
+            <div class="tldr-row__actions">
+              {{- if .RepoURL}}
+              <a class="tldr-icon-btn" href="{{.RepoURL}}" aria-label="{{.Title}} source repository" title="Source repository">{{template "icon-repo"}}</a>
+              {{- end}}
+              <button type="button" class="tldr-icon-btn" data-history="{{.Name}}" aria-label="{{.Title}} deploy history" hidden>{{template "icon-clock"}} History</button>
+            </div>
+          </div>
+        </li>
+        {{- end}}
+      </ul>
+    </section>
+    {{- end}}
+  </div>
+
+  <div class="tldr-empty" id="tldr-none" hidden>
+    <h2>No site matches “<span id="tldr-none-q"></span>”</h2>
+    <p>Search covers names, titles and descriptions. A site that has never published isn’t listed. <button type="button" id="tldr-reset">Show every site</button></p>
+  </div>
+  {{- else}}
+  <section class="tldr-address">
+    <div class="tldr-address__field"><span class="tldr-address__host">{{.Host}}/</span></div>
+  </section>
+  <div class="tldr-empty">
+    <h2>Nothing is published yet</h2>
+    <p>A project appears here after its first publish: <code>tldr publish --site &lt;name&gt; --dir site</code>.</p>
+  </div>
+  {{- end}}
+</main>
+{{template "footer" .}}
+{{- if .Groups}}
+<script>{{.JS}}</script>
+{{- end}}
+</body>
+</html>
+
+{{define "icon-x"}}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>{{end}}
+{{define "icon-clock"}}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>{{end}}
+{{define "icon-repo"}}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 4 5 4 5 4c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 11c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>{{end}}

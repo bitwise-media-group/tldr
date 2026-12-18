@@ -48,6 +48,8 @@ type Listing struct {
 	RepoURL     string    `json:"repo_url,omitempty"`
 	Updated     time.Time `json:"updated"`
 	Path        string    `json:"path"`
+	// Deploy is the live deploy id, <yyyymmddhhmmss>-<commit>.
+	Deploy string `json:"deploy"`
 }
 
 func newMetaCache(b *blob.Bucket, ttl time.Duration, now func() time.Time) *metaCache {
@@ -95,7 +97,7 @@ func (c *metaCache) list(ctx context.Context) ([]Listing, error) {
 		}
 		out = append(out, Listing{
 			Name: n, Title: m.Title, Description: m.Description, RepoURL: m.RepoURL,
-			Updated: m.Updated, Path: "/" + n + "/",
+			Updated: m.Updated, Path: "/" + n + "/", Deploy: m.Deploy,
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool {

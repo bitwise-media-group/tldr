@@ -4,6 +4,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -433,5 +434,41 @@ func TestNewValidates(t *testing.T) {
 	}
 	if _, err := New(Config{Issuer: "https://dex", ClientID: "c", ExternalURL: "https://oss.example.com"}); err == nil {
 		t.Error("empty client secret accepted")
+	}
+}
+
+func TestSessionInContext(t *testing.T) {
+	iss := newIssuer(t)
+	h := newHarness(t, iss, nil)
+	var got *Session
+	inner := h.authn.Require(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got, _ = SessionFrom(r.Context())
+	}), nil)
+	if status, _ := h.get(t, "/"); status != 200 {
+		t.Fatal("sign-in failed")
+	}
+	u, _ := url.Parse(h.app.URL)
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, ck := range h.client.Jar.Cookies(u) {
+		r.AddCookie(ck)
+	}
+	inner.ServeHTTP(httptest.NewRecorder(), r)
+	if got == nil || got.Email != "user@example.com" {
+		t.Errorf("session in context = %+v", got)
+	}
+	if _, ok := SessionFrom(context.Background()); ok {
+		t.Error("a bare context has a session")
+	}
+}
+
+func TestDeniedPage(t *testing.T) {
+	iss := newIssuer(t)
+	iss.groups = []string{"sales@example.com"}
+	h := newHarness(t, iss, []string{"eng@example.com"})
+	_, body := h.get(t, "/docs/")
+	for _, want := range []string{"Access denied", "<code>user@example.com</code>", `tldr-notice__status">403`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("denied page missing %q", want)
+		}
 	}
 }

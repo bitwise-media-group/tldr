@@ -5,6 +5,8 @@
 // an index of them at /.
 //
 //	/                     the index (and /_/sites.json, the same as JSON)
+//	/_/sites/<site>/deploys.json
+//	                      a site's deploys, for the index's History drawer
 //	/<site>               301 -> /<site>/
 //	/<site>/a/b/          <deploy>/a/b/index.html
 //	/<site>/a/b           <deploy>/a/b, else 301 -> a/b/ when a/b/index.html
@@ -48,6 +50,12 @@ type Options struct {
 	// Auth guards every page; nil serves without authentication (the
 	// dev-only --insecure-no-auth).
 	Auth *auth.Authenticator
+	// BucketURL is the bucket's URL, which pages show (without its query)
+	// and the History drawer's rollback commands use. Empty leaves it out.
+	BucketURL string
+	// CleanupKeep is the --keep the cleanup job runs with, so the History
+	// drawer can say which deploys the next cleanup deletes. Negative: unknown.
+	CleanupKeep int
 	// PointerTTL is how long site.json and the index are cached.
 	PointerTTL time.Duration
 	Logger     *slog.Logger
@@ -57,11 +65,14 @@ type Options struct {
 
 // Server is the tldr HTTP handler.
 type Server struct {
-	bucket *blob.Bucket
-	cache  *metaCache
-	log    *slog.Logger
-	pages  http.Handler
-	auth   *auth.Authenticator
+	bucket     *blob.Bucket
+	bucketName string
+	keep       int
+	cache      *metaCache
+	log        *slog.Logger
+	pages      http.Handler
+	auth       *auth.Authenticator
+	now        func() time.Time
 }
 
 // New builds a Server.
@@ -76,14 +87,17 @@ func New(o Options) *Server {
 		o.Now = time.Now
 	}
 	s := &Server{
-		bucket: o.Bucket,
-		cache:  newMetaCache(o.Bucket, o.PointerTTL, o.Now),
-		log:    o.Logger,
-		auth:   o.Auth,
+		bucket:     o.Bucket,
+		bucketName: bucketName(o.BucketURL),
+		keep:       o.CleanupKeep,
+		cache:      newMetaCache(o.Bucket, o.PointerTTL, o.Now),
+		log:        o.Logger,
+		auth:       o.Auth,
+		now:        o.Now,
 	}
 	s.pages = http.HandlerFunc(s.servePage)
 	if o.Auth != nil {
-		s.pages = o.Auth.Require(s.pages, func(p string) bool { return p == sitesPath })
+		s.pages = o.Auth.Require(s.pages, isAPI)
 	}
 	return s
 }
@@ -167,20 +181,24 @@ func (s *Server) servePage(w http.ResponseWriter, r *http.Request) {
 		s.serveSitesJSON(w, r)
 		return
 	}
+	if name, ok := deploysName(p); ok {
+		s.serveDeploys(w, r, name)
+		return
+	}
 	// /<site>[/<rest>]
 	trimmed := strings.TrimPrefix(p, "/")
 	name, rest, hasSlash := strings.Cut(trimmed, "/")
 	if site.ValidName(name) != nil {
-		s.notFound(w, r, nil, "")
+		s.renderNoSite(w, r, name)
 		return
 	}
 	meta, err := s.cache.get(r.Context(), name)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if meta == nil {
-		s.notFound(w, r, nil, "")
+		s.renderNoSite(w, r, name)
 		return
 	}
 	if !hasSlash {
@@ -210,14 +228,14 @@ func (s *Server) serveSite(w http.ResponseWriter, r *http.Request, name string, 
 			return
 		}
 		if gcerrors.Code(err) != gcerrors.NotFound {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
 	if !dir {
 		// a/b -> a/b/ when a/b/index.html exists (a directory)
 		if ok, err := s.bucket.Exists(ctx, root+join(rest, "index.html")); err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		} else if ok {
 			redirect(w, r, "/"+name+"/"+rest+"/")
@@ -231,11 +249,11 @@ func (s *Server) serveSite(w http.ResponseWriter, r *http.Request, name string, 
 			return
 		}
 		if gcerrors.Code(err) != gcerrors.NotFound {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
-	s.notFound(w, r, meta, root)
+	s.notFound(w, r, name, meta, root)
 }
 
 func join(dir, file string) string {
@@ -289,7 +307,7 @@ func (s *Server) serveObject(w http.ResponseWriter, r *http.Request, key string,
 	rd, err := s.bucket.NewReader(r.Context(), key, nil)
 	if err != nil {
 		h.Del("Content-Length")
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	defer func() { _ = rd.Close() }()
@@ -332,39 +350,43 @@ func notModified(r *http.Request, etag string, mod time.Time) bool {
 
 // notFound serves the site's own 404.html when there is one, else the
 // built-in page.
-func (s *Server) notFound(w http.ResponseWriter, r *http.Request, meta *site.Meta, root string) {
-	if meta != nil {
-		key := root + "404.html"
-		attrs, err := s.bucket.Attributes(r.Context(), key)
-		if err == nil {
-			s.serveObject(w, r, key, attrs, http.StatusNotFound)
-			return
-		}
+func (s *Server) notFound(w http.ResponseWriter, r *http.Request, name string, meta *site.Meta, root string) {
+	key := root + "404.html"
+	attrs, err := s.bucket.Attributes(r.Context(), key)
+	if err == nil {
+		s.serveObject(w, r, key, attrs, http.StatusNotFound)
+		return
 	}
-	renderNotFound(w, r)
+	s.renderNoPage(w, r, name, meta)
 }
 
-func (s *Server) fail(w http.ResponseWriter, err error) {
+// fail answers a request the bucket failed: a page for a navigation, plain
+// text for anything else (an image, a script, a JSON fetch).
+func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, context.Canceled) {
 		return
 	}
 	s.log.Error("bucket error", "err", err)
+	if mode := r.Header.Get("Sec-Fetch-Mode"); (mode == "" || mode == "navigate") && !isAPI(r.URL.Path) {
+		s.renderUnavailable(w, r, http.StatusBadGateway)
+		return
+	}
 	http.Error(w, "upstream storage error", http.StatusBadGateway)
 }
 
 func (s *Server) serveIndex(w http.ResponseWriter, r *http.Request) {
 	sites, err := s.cache.list(r.Context())
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
-	renderIndex(w, r, sites)
+	s.renderIndex(w, r, sites)
 }
 
 func (s *Server) serveSitesJSON(w http.ResponseWriter, r *http.Request) {
 	sites, err := s.cache.list(r.Context())
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

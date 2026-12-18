@@ -119,9 +119,9 @@ func TestResolve(t *testing.T) {
 		{"/docs/missing", 404, "site 404", ""},
 		{"/docs/guide/install/extra", 200, "extra", ""},
 		{"/docs/guide/install/extra/y/z.txt", 200, "z", ""},
-		{"/nosuchsite/", 404, "Not found", ""},
-		{"/nosuchsite", 404, "Not found", ""},
-		{"/orphan/", 404, "Not found", ""},
+		{"/nosuchsite/", 404, "No site is called nosuchsite", ""},
+		{"/nosuchsite", 404, "No site is called nosuchsite", ""},
+		{"/orphan/", 404, "No site is called orphan", ""},
 		{"/Docs/", 404, "Not found", ""},
 	}
 	for _, tt := range tests {
@@ -392,5 +392,125 @@ func TestPublishThenServe(t *testing.T) {
 	}
 	if w := do(s, http.MethodGet, "/proj/"); w.Body.String() != "v2 home" {
 		t.Errorf("after publish / = %q", w.Body.String())
+	}
+}
+
+func TestNotFoundPages(t *testing.T) {
+	b := fixture(t)
+	// "plain" has no 404.html of its own, so the server draws one.
+	pointAt(t, b, "plain", deploy, "Plain")
+	put(t, b, site.DeployPrefix("plain", deploy)+"index.html", "plain")
+	s := newServer(b)
+
+	for _, tt := range []struct{ path, want, not string }{
+		// a near miss names the site it probably meant
+		{"/doc/", `Did you mean <a href="/docs/">docs</a>? The documentation index lists all 2 published sites.`, "%!"},
+		{"/plian/", `Did you mean <a href="/plain/">plain</a>?`, ""},
+		// nothing close: no suggestion
+		{"/zzzzzzzz/", "No site is called zzzzzzzz", "Did you mean"},
+		// a missing page in a site without its own 404.html
+		{"/plain/no/such/page", "Nothing is published at this path in Plain’s live deploy", ""},
+	} {
+		w := do(s, http.MethodGet, tt.path)
+		body := w.Body.String()
+		if w.Code != 404 || !strings.Contains(body, tt.want) {
+			t.Errorf("%s: %d, want 404 containing %q", tt.path, w.Code, tt.want)
+		}
+		if tt.not != "" && strings.Contains(body, tt.not) {
+			t.Errorf("%s: contains %q", tt.path, tt.not)
+		}
+	}
+	// the part of the path that failed is the one underlined
+	w := do(s, http.MethodGet, "/plain/no/such")
+	if !strings.Contains(w.Body.String(), `plain/<wbr><span class="tldr-notice__miss">no/<wbr>such</span>`) {
+		t.Errorf("miss not marked: %q", w.Body.String())
+	}
+}
+
+func TestNearest(t *testing.T) {
+	sites := []Listing{
+		{Name: "patchy", Path: "/patchy/"}, {Name: "auto-dj", Path: "/auto-dj/"}, {Name: "tldr", Path: "/tldr/"},
+	}
+	for name, want := range map[string]string{
+		"pachy": "patchy", "patchyy": "patchy", "pat": "patchy", "autodj": "auto-dj", "tldr2": "tldr",
+		"helm": "", "x": "", "documentation": "",
+	} {
+		got := ""
+		if l := nearest(name, sites); l != nil {
+			got = l.Name
+		}
+		if got != want {
+			t.Errorf("nearest(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestDeploysJSON(t *testing.T) {
+	b := fixture(t)
+	// newest first: a failed upload newer than live, live, then five older
+	ids := []string{
+		"20260108000000-ffff000", deploy,
+		"20251231000000-aaa0005", "20251230000000-aaa0004", "20251229000000-aaa0003",
+		"20251228000000-aaa0002", "20251227000000-aaa0001",
+	}
+	for _, id := range ids {
+		put(t, b, site.DeployPrefix("docs", id)+"index.html", id)
+	}
+	s := New(Options{Bucket: b, BucketURL: "gs://bucket?ignored=1", CleanupKeep: 3, PointerTTL: time.Minute})
+
+	w := do(s, http.MethodGet, "/_/sites/docs/deploys.json")
+	if w.Code != 200 || w.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("deploys.json: %d %q", w.Code, w.Header().Get("Content-Type"))
+	}
+	var got deployList
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	states := make([]string, 0, len(got.Deploys))
+	for _, d := range got.Deploys {
+		states = append(states, d.State)
+	}
+	// cleanup keeps live + 3 others, and the failed upload counts as one
+	want := "partial live kept kept gone gone gone"
+	if strings.Join(states, " ") != want {
+		t.Errorf("states = %v, want %s", states, want)
+	}
+	if got.Live != deploy || got.Pointer.Title != "Docs" || got.Keep != 3 {
+		t.Errorf("deploys.json = %+v", got)
+	}
+	key := "gs://bucket/sites/docs/site.json"
+	if got.PointerKey != key || !strings.Contains(got.Rollback, "gcloud storage cp site.json "+key) {
+		t.Errorf("pointer key %q, rollback %q", got.PointerKey, got.Rollback)
+	}
+
+	for path, status := range map[string]int{
+		"/_/sites/nosuchsite/deploys.json": 404,
+		"/_/sites/Bad/deploys.json":        404,
+	} {
+		if w := do(s, http.MethodGet, path); w.Code != status {
+			t.Errorf("%s: %d, want %d", path, w.Code, status)
+		}
+	}
+
+	// an unknown --cleanup-keep predicts nothing
+	s = New(Options{Bucket: b, CleanupKeep: -1, PointerTTL: time.Minute})
+	w = do(s, http.MethodGet, "/_/sites/docs/deploys.json")
+	got = deployList{}
+	_ = json.Unmarshal(w.Body.Bytes(), &got)
+	if d := got.Deploys[len(got.Deploys)-1]; d.State != "older" || !d.Rollback || got.Rollback != "" {
+		t.Errorf("unknown keep: %+v, rollback %q", d, got.Rollback)
+	}
+}
+
+func TestBucketName(t *testing.T) {
+	for in, want := range map[string]string{
+		"gs://b":                     "gs://b",
+		"s3://b?region=eu-west-2":    "s3://b",
+		"file:///tmp/x?create_dir=1": "file:///tmp/x",
+		"":                           "",
+	} {
+		if got := bucketName(in); got != want {
+			t.Errorf("bucketName(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

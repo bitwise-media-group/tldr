@@ -24,6 +24,7 @@ func serveCmd() *cobra.Command {
 		listen, bucketURL, externalURL, oidcDir, allowedGroups string
 		pointerTTL, sessionTTL                                 time.Duration
 		insecureNoAuth                                         bool
+		cleanupKeep                                            int
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -68,7 +69,8 @@ clientSecret) is read from the files of the Secret mounted at --oidc-dir
 			srv := &http.Server{
 				Addr: listen,
 				Handler: server.New(server.Options{
-					Bucket: bucket, Auth: authn, PointerTTL: pointerTTL, Logger: log,
+					Bucket: bucket, BucketURL: bucketURL, CleanupKeep: cleanupKeep,
+					Auth: authn, PointerTTL: pointerTTL, Logger: log,
 				}),
 				ReadHeaderTimeout: 10 * time.Second,
 				IdleTimeout:       120 * time.Second,
@@ -99,6 +101,9 @@ clientSecret) is read from the files of the Secret mounted at --oidc-dir
 		"comma-separated groups allowed to sign in; empty allows every signed-in user")
 	f.DurationVar(&pointerTTL, "pointer-ttl", 30*time.Second, "how long site.json and the index are cached")
 	f.DurationVar(&sessionTTL, "session-ttl", time.Hour, "how long a sign-in lasts")
+	f.IntVar(&cleanupKeep, "cleanup-keep", 3,
+		"the --keep tldr cleanup runs with, so the index's deploy history can say what it deletes; "+
+			"-1 when cleanup runs some other way")
 	f.BoolVar(&insecureNoAuth, "insecure-no-auth", false,
 		"serve without authentication (development only; requires a loopback --listen)")
 	return cmd

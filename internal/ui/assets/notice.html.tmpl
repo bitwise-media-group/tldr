@@ -1,0 +1,36 @@
+{{- /* Copyright 2026 BitWise Media Group Ltd. SPDX-License-Identifier: MIT */ -}}
+
+{{- /*
+A notice: a 404, a sign-in page, an outage. It leads with the path that was
+asked for, the part that failed underlined, and the status beside it.
+*/ -}}
+<!doctype html>
+<html lang="en">
+<head>
+{{template "head" .}}
+</head>
+<body>
+{{template "header" .}}
+<main class="tldr-wrap">
+  <section class="tldr-notice" aria-labelledby="tldr-notice-title">
+    <div class="tldr-notice__url">
+      <span class="tldr-notice__path"><span class="tldr-address__host">{{.Host}}/<wbr></span>{{slashes .Path}}{{if .Miss}}<span class="tldr-notice__miss">{{slashes .Miss}}</span>{{end}}</span>
+      <span class="tldr-notice__status">{{.Status}}</span>
+    </div>
+    <h1 id="tldr-notice-title">{{.Title}}</h1>
+    <p>{{.Message}}</p>
+    {{- if .Actions}}
+    <div class="tldr-notice__actions">
+      {{- range .Actions}}
+      <a class="tldr-btn{{if .Primary}} tldr-btn--primary{{end}}" href="{{.Href}}">{{.Text}}</a>
+      {{- end}}
+    </div>
+    {{- end}}
+    {{- if .Detail}}
+    <p class="tldr-notice__detail">{{.Detail}}</p>
+    {{- end}}
+  </section>
+</main>
+{{template "footer" .}}
+</body>
+</html>

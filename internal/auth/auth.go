@@ -19,7 +19,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"html/template"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -32,6 +31,8 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
+
+	"github.com/bitwise-media-group/tldr/internal/ui"
 )
 
 const (
@@ -187,7 +188,11 @@ func (a *Authenticator) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.callback(w, r)
 	case LogoutPath:
 		a.clear(w, sessionCookie, "/")
-		page(w, http.StatusOK, "Signed out", "You have signed out of the documentation index.", "/", "Sign in again")
+		notice(w, r, ui.Notice{
+			Status: http.StatusOK, Title: "Signed out",
+			Message: ui.Textf("You have signed out of the documentation index."),
+			Actions: []ui.Action{{Text: "Sign in again", Href: "/", Primary: true}},
+		})
 	default:
 		http.NotFound(w, r)
 	}
@@ -204,11 +209,10 @@ func (a *Authenticator) Require(next http.Handler, api func(path string) bool) h
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s, ok := a.session(r); ok {
 			if !a.allowed(s.Groups) {
-				page(w, http.StatusForbidden, "Access denied",
-					"Your account is not in a group allowed to read this documentation.", LogoutPath, "Sign out")
+				denied(w, r, s.Email, true)
 				return
 			}
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, s)))
 			return
 		}
 		if (api != nil && api(r.URL.Path)) || !navigation(r) {
@@ -274,8 +278,11 @@ func (a *Authenticator) begin(w http.ResponseWriter, r *http.Request) {
 	oc, _, err := a.provider(r.Context())
 	if err != nil {
 		a.log.Error("oidc discovery failed", "err", err)
-		page(w, http.StatusServiceUnavailable, "Sign-in unavailable",
-			"The identity provider could not be reached. Try again shortly.", "", "")
+		notice(w, r, ui.Notice{
+			Status: http.StatusServiceUnavailable, Title: "Sign-in unavailable",
+			Message: ui.Textf("The identity provider could not be reached. Try again shortly."),
+			Actions: []ui.Action{{Text: "Try again", Href: SafeReturn(r.URL.RequestURI()), Primary: true}},
+		})
 		return
 	}
 	l := login{
@@ -297,17 +304,25 @@ func (a *Authenticator) begin(w http.ResponseWriter, r *http.Request) {
 func (a *Authenticator) callback(w http.ResponseWriter, r *http.Request) {
 	fail := func(status int, msg string, err error) {
 		a.log.Warn("sign-in failed", "reason", msg, "err", err)
-		page(w, status, "Sign-in failed", msg, "/", "Try again")
+		n := ui.Notice{
+			Status: status, Title: "Sign-in failed", Message: ui.Textf("%s", msg),
+			Actions: []ui.Action{{Text: "Try again", Href: "/", Primary: true}},
+		}
+		if msg == expired {
+			n.Detail = ui.Textf("A sign-in has %d minutes to come back from the identity provider, "+
+				"in the same browser it started in.", int(loginTTL/time.Minute))
+		}
+		notice(w, r, n)
 	}
 	c, err := r.Cookie(loginCookie)
 	if err != nil {
-		fail(http.StatusBadRequest, "The sign-in expired or was started in another browser.", err)
+		fail(http.StatusBadRequest, expired, err)
 		return
 	}
 	a.clear(w, loginCookie, CallbackPath)
 	var l login
 	if err := a.seal.open(loginCookie, c.Value, &l); err != nil || !a.cfg.Now().Before(l.Expires) {
-		fail(http.StatusBadRequest, "The sign-in expired or was started in another browser.", err)
+		fail(http.StatusBadRequest, expired, err)
 		return
 	}
 	q := r.URL.Query()
@@ -354,8 +369,7 @@ func (a *Authenticator) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	if !a.allowed(claims.Groups) {
 		a.log.Info("sign-in denied by group", "sub", idt.Subject, "email", claims.Email)
-		page(w, http.StatusForbidden, "Access denied",
-			"Your account is not in a group allowed to read this documentation.", "", "")
+		denied(w, r, claims.Email, false)
 		return
 	}
 	s := Session{
@@ -430,23 +444,45 @@ func random() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-var pageTmpl = template.Must(template.New("page").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}}</title>
-<style>
-:root{--bg:#faf6f1;--fg:#1c1711;--muted:#6a5840;--accent:#a1471f}
-@media (prefers-color-scheme:dark){:root{--bg:#1c1711;--fg:#faf6f1;--muted:#b0997e;--accent:#e49e72}}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);
-font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;padding:0 16px}
-main{max-width:32rem}h1{font-size:1.5rem;margin:0 0 .5rem}p{color:var(--muted)}a{color:var(--accent)}
-</style></head>
-<body><main><h1>{{.Title}}</h1><p>{{.Message}}</p>
-{{if .Link}}<p><a href="{{.Link}}">{{.LinkText}}</a></p>{{end}}</main></body></html>
-`))
+// expired is the sign-in failure a stale or foreign login cookie causes, the
+// one a reader is most likely to meet.
+const expired = "The sign-in expired or was started in another browser."
 
-func page(w http.ResponseWriter, status int, title, msg, link, linkText string) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = pageTmpl.Execute(w, map[string]string{"Title": title, "Message": msg, "Link": link, "LinkText": linkText})
+type sessionKey struct{}
+
+// SessionFrom returns the session Require admitted the request with.
+func SessionFrom(ctx context.Context) (*Session, bool) {
+	s, ok := ctx.Value(sessionKey{}).(*Session)
+	return s, ok
+}
+
+// denied is the 403 for a signed-in account outside every allowed group.
+// signedIn is whether the account holds a tldr session it could sign out of.
+func denied(w http.ResponseWriter, r *http.Request, email string, signedIn bool) {
+	n := ui.Notice{
+		Chrome: ui.Chrome{SignedIn: signedIn, Email: email},
+		Status: http.StatusForbidden, Title: "Access denied",
+		Message: ui.Textf("Your account is not in a group allowed to read this documentation."),
+	}
+	if signedIn {
+		n.Actions = []ui.Action{{Text: "Sign out", Href: LogoutPath, Primary: true}}
+	}
+	switch {
+	case email != "" && signedIn:
+		n.Detail = ui.Textf("Signed in as %s. To use another account, sign out first. "+
+			"To join an allowed group, ask whoever runs your identity provider.", ui.Code(email))
+	case email != "":
+		n.Detail = ui.Textf("Signed in to the identity provider as %s. "+
+			"To join an allowed group, ask whoever runs it.", ui.Code(email))
+	}
+	notice(w, r, n)
+}
+
+// notice renders one of the authenticator's pages at the path it was asked
+// for, never cached.
+func notice(w http.ResponseWriter, r *http.Request, n ui.Notice) {
+	n.Host = r.Host
+	n.Path = strings.TrimPrefix(r.URL.Path, "/")
+	n.CacheControl = "no-store"
+	ui.RenderNotice(w, r, n)
 }

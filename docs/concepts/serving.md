@@ -7,20 +7,37 @@ live deploy, then the requested object under `sites/<site>/deploys/<deploy>/`.
 
 GitHub Pages semantics, so a site built for `https://<org>.github.io/<repo>/` serves unchanged:
 
-| Request          | Served                                                                                       |
-| ---------------- | -------------------------------------------------------------------------------------------- |
-| `/`              | the index of every site with a `site.json`, sorted by title                                  |
-| `/_/sites.json`  | the same, as JSON                                                                            |
-| `/<site>`        | 301 to `/<site>/` (the query string is kept)                                                 |
-| `/<site>/a/b/`   | `a/b/index.html`                                                                             |
-| `/<site>/a/b`    | the object `a/b`; else 301 to `a/b/` when `a/b/index.html` exists; else `a/b.html`; else 404 |
-| anything missing | the site's own `404.html` with status 404; else a built-in 404 page                          |
-| `/_/healthz`     | 200 while the process is up; no sign-in                                                      |
-| `/_/readyz`      | 200 once the bucket answers; no sign-in                                                      |
+| Request                        | Served                                                                                       |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `/`                            | the index of every site with a `site.json`, sorted by title                                  |
+| `/_/sites.json`                | the same, as JSON                                                                            |
+| `/_/sites/<site>/deploys.json` | the site's deploys, for the index's deploy history                                           |
+| `/<site>`                      | 301 to `/<site>/` (the query string is kept)                                                 |
+| `/<site>/a/b/`                 | `a/b/index.html`                                                                             |
+| `/<site>/a/b`                  | the object `a/b`; else 301 to `a/b/` when `a/b/index.html` exists; else `a/b.html`; else 404 |
+| anything missing               | the site's own `404.html` with status 404; else a built-in 404 page                          |
+| `/_/healthz`                   | 200 while the process is up; no sign-in                                                      |
+| `/_/readyz`                    | 200 once the bucket answers; no sign-in                                                      |
 
 Requests other than `GET` and `HEAD` get a 405. A path with a `.` or `..` segment, a backslash or a control byte (NUL
 included, encoded or not) gets a 400 before it reaches the bucket. A site name must match `^[a-z0-9][a-z0-9._-]{0,99}$`,
 so `_` and every name starting with it stay reserved for the server's own `/_/` paths.
+
+## The index
+
+`/` lists every site under a large letter, A to Z, with its path, description, live commit and when it was last
+published. A site not republished in 90 days is marked stale. The search at the top is the address itself: type a site's
+name or anything it covers, and Enter opens the top match (`/` focuses it from anywhere). The order switches to recently
+published, grouped by age, and a filter shows only the stale sites.
+
+Each site's **History** lists its deploys from `/_/sites/<site>/deploys.json`, newest first: the one `site.json` points
+at, the ones the cleanup job keeps, and the ones it deletes next, as `--cleanup-keep` tells the server (the chart passes
+`cleanup.keep`). For an older deploy it writes out the commands that point `site.json` back at it; it never moves a
+pointer itself.
+
+The server's own pages say what was asked for and what failed: a 404 underlines the part of the path that didn't resolve
+and names the nearest site for a near miss, and a bucket error is a page, not a bare 502, that says nothing was
+unpublished.
 
 ## Response headers
 
