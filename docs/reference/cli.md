@@ -16,6 +16,10 @@ sites/<site>/site.json                which deploy is live, plus what the index 
 directory). Logs are JSON on stderr, at `--log-level` (`info`). `tldr --help` and `tldr <command> --help` print the same
 reference.
 
+Every subcommand exports OpenTelemetry traces, metrics and logs when the standard `OTEL_*` environment asks for them:
+`OTEL_EXPORTER_OTLP_ENDPOINT` turns all three on, `OTEL_<SIGNAL>_EXPORTER` one at a time. With neither, nothing is
+exported. See [Observability](../concepts/observability.md).
+
 ## `tldr serve`
 
 Serve every site in the bucket with GitHub Pages semantics, and an index of them at `/`, behind an OIDC sign-in. See
@@ -29,6 +33,7 @@ Serve every site in the bucket with GitHub Pages semantics, and an index of them
 | `--oidc-dir`         | `/etc/tldr/oidc` | directory holding the OIDC client's `issuer`, `clientID` and `clientSecret` files                                                    |
 | `--allowed-groups`   |                  | comma-separated groups allowed to sign in; empty allows every user                                                                   |
 | `--pointer-ttl`      | `30s`            | how long `site.json` and the index are cached                                                                                        |
+| `--gzip-cache`       | `32`             | MiB of memory for site files kept gzipped, compressed once and served to browsers that accept gzip; `0` serves them as stored        |
 | `--session-ttl`      | `1h`             | how long a sign-in lasts                                                                                                             |
 | `--cleanup-keep`     | `3`              | the `--keep` the cleanup job runs with, so the index's deploy history can say what it deletes; `-1` when cleanup runs some other way |
 | `--insecure-no-auth` | `false`          | serve without authentication; development only, and refused unless `--listen` is a loopback address                                  |

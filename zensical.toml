@@ -35,6 +35,8 @@ nav = [
   { "How it works" = [
     { "Serving & sign-in" = "concepts/serving.md" },
     { "Publishing & cleanup" = "concepts/publishing.md" },
+    { "Observability" = "concepts/observability.md" },
+    { "Capacity & cost" = "concepts/capacity.md" },
     { "Releases & channels" = "concepts/releases.md" },
   ] },
   { "Reference" = [

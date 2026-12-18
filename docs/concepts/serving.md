@@ -19,9 +19,9 @@ GitHub Pages semantics, so a site built for `https://<org>.github.io/<repo>/` se
 | `/_/healthz`                   | 200 while the process is up; no sign-in                                                      |
 | `/_/readyz`                    | 200 once the bucket answers; no sign-in                                                      |
 
-Requests other than `GET` and `HEAD` get a 405. A path with a `.` or `..` segment, a backslash or a control byte (NUL
-included, encoded or not) gets a 400 before it reaches the bucket. A site name must match `^[a-z0-9][a-z0-9._-]{0,99}$`,
-so `_` and every name starting with it stay reserved for the server's own `/_/` paths.
+Requests other than `GET` and `HEAD` get a 405. A path with a `.` or `..` segment, a backslash, a control byte (NUL
+included, encoded or not) or bytes that aren't UTF-8 gets a 400 before it reaches the bucket. A site name must match
+`^[a-z0-9][a-z0-9._-]{0,99}$`, so `_` and every name starting with it stay reserved for the server's own `/_/` paths.
 
 ## The index
 
@@ -29,6 +29,8 @@ so `_` and every name starting with it stay reserved for the server's own `/_/` 
 published. A site not republished in 90 days is marked stale. The search at the top is the address itself: type a site's
 name or anything it covers, and Enter opens the top match (`/` focuses it from anywhere). The order switches to recently
 published, grouped by age, and a filter shows only the stale sites.
+
+Browsers that accept gzip get the index gzipped, so at 1000 sites a visit transfers 60 KiB rather than 1.8 MB of HTML.
 
 Each site's **History** lists its deploys from `/_/sites/<site>/deploys.json`, newest first: the one `site.json` points
 at, the ones the cleanup job keeps, and the ones it deletes next, as `--cleanup-keep` tells the server (the chart passes
@@ -43,7 +45,10 @@ unpublished.
 
 - **Content-Type** comes from the file extension (a built-in table, independent of the host's `mime.types`), falling
   back to the object's own type.
-- **ETag** and **Last-Modified** pass through from the bucket. `If-None-Match` (or `If-Modified-Since` without it)
+- **Content-Encoding**: browsers that accept gzip get HTML, CSS, JavaScript, JSON, XML and SVG of 1 KiB to 4 MiB
+  gzipped, with `Vary: Accept-Encoding`. Images, fonts and files stored with an encoding of their own go as stored.
+- **ETag** and **Last-Modified** pass through from the bucket; a gzipped response's ETag gains `-gzip` (`"abc"` becomes
+  `"abc-gzip"`), since it names a different representation. `If-None-Match` (or `If-Modified-Since` without it)
   answers 304.
 - **Cache-Control** is always `private`, since every page sits behind a login. HTML is `no-cache`, so a publish shows on
   the next navigation. Fingerprinted assets (`bundle.1a2b3c4d.min.js`) are cached for a year as `immutable`. Anything
@@ -55,6 +60,15 @@ unpublished.
 
 Each replica caches site pointers and the index for `--pointer-ttl` (30 seconds), including negative answers for sites
 that don't exist. A publish is visible within that window, and a stream of requests costs object reads only.
+
+A refresh is shared: however many requests find an entry expired at once, the replica makes one bucket read for it, and
+one index rebuild (a list, then the expired pointers, 32 at a time). At 1000 sites the index rebuild is most of what the
+server costs in bucket calls; [Capacity & cost](capacity.md) has the numbers and what `--pointer-ttl` saves.
+
+Gzipped site files are kept too, in `--gzip-cache` (32 MiB; the chart's `server.gzipCacheMiB`) of memory per replica, by
+object and ETag: a file never changes under its ETag, so each is compressed once and then served without reading the
+bucket, at one call (its attributes) per request rather than two. The least recently used files make room for new ones.
+`--gzip-cache=0` serves every site file as stored.
 
 ## Sign-in
 
