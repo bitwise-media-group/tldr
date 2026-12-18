@@ -4,136 +4,151 @@
  */
 
 /* ============================================================
-   tldr docs — the parent BitWise Media Group theme for Zensical / Material
-   Terracotta orange (#D96C36, the logo colour) on warm cream / stone neutrals,
-   warm charcoal in dark mode — the same tokens as the org site
-   (bitwise-media-group.github.io docs/stylesheets/extra.css) and the
-   flux-containers site, not a sub-brand
-   palette. Hanken Grotesk + JetBrains Mono.
+   tldr docs: tldr's own theme for Zensical / Material, the same as the
+   tldr server's pages (internal/server/assets/style.css) and the design
+   system's ui_kits/tldr (site.html, docs.html).
+
+   Two rules carry the look:
+     - Green means live. Only the deploy a site.json points at (and a
+       success admonition: a publish landed) is green. Links, focus and
+       structure are blue; a warning is amber.
+     - The address is the interface. Paths, deploy ids and commands are
+       set in mono; nothing else is.
+   Dark is deep water (#0c1f33), not a near-black; light is a cool paper
+   with a green cast. Both pass WCAG AA for body and muted text.
+   Hanken Grotesk + JetBrains Mono (the theme `font:` config).
    Light -> Material "default" scheme   Dark -> Material "slate" scheme
 
-   The --bw-* block is the org palette verbatim; the --pam-* additions cover
-   what the dotty-style landing needs on top (terminal depths, an accent ink
-   for text, inline-code chips).
+   The --tldr-* blocks are the tokens; the block after them maps
+   Material's variables onto them, so everything below reads --tldr-*.
    ============================================================ */
 
-/* ---------- LIGHT (default) — cream + terracotta ---------- */
+/* ---------- LIGHT (default): cool paper ---------- */
 [data-md-color-scheme="default"] {
-  --md-default-bg-color: #faf6f1;
-  --md-default-bg-color--light: #f2eae0;
-  --md-default-fg-color: #1c1711;
-  --md-default-fg-color--light: #322920;
-  --md-default-fg-color--lighter: #6a5840;
-  --md-default-fg-color--lightest: rgba(28, 23, 17, 0.1);
+  color-scheme: light;
+  --tldr-blue: #1d5fd6; /* primary, focus, structure */
+  --tldr-blue-2: #174fb4;
+  --tldr-on-blue: #ffffff;
+  --tldr-ink: #174fb4; /* links */
+  --tldr-blue-wash: rgba(29, 95, 214, 0.08);
+  --tldr-green: #0b7f4f; /* live, and only live */
+  --tldr-green-wash: rgba(11, 127, 79, 0.09);
+  --tldr-amber: #8a5d00;
+  --tldr-red: #c2353a;
 
-  --md-primary-fg-color: #faf6f1;
-  --md-primary-fg-color--light: #f2eae0;
-  --md-primary-fg-color--dark: #e6d9c9;
-  --md-primary-bg-color: #1c1711;
-  --md-primary-bg-color--light: #4d3f2d;
-
-  --md-accent-fg-color: #c25a28;
-  --md-accent-fg-color--transparent: rgba(217, 108, 54, 0.1);
-  --md-typeset-a-color: #a1471f;
-
-  --md-code-bg-color: #f2eae0;
-  --md-code-fg-color: #322920;
-
-  --md-footer-bg-color: #1c1711;
-  --md-footer-bg-color--dark: #15110b;
-
-  /* warm brand ramp */
-  --bw-orange: #d96c36; /* primary — the logo colour */
-  --bw-orange-2: #c25a28; /* hover */
-  --bw-orange-3: #a1471f; /* active */
-  --bw-orange-soft: #fbf1ea;
-  --bw-orange-tint: rgba(217, 108, 54, 0.1);
-  --bw-green: #5e8c4f; /* moss — success / live dot */
-  --bw-amber: #e0a030;
-
-  --bw-bg: #faf6f1; /* page / cream */
-  --bw-surface: #ffffff; /* cards */
-  --bw-sunken: #f2eae0;
-  --bw-fg: #1c1711;
-  --bw-body: #322920;
-  --bw-muted: #6a5840;
-  --bw-faint: #8b7559;
-  --bw-line: #e6d9c9;
-  --bw-line-2: #d4c2ac;
-  --bw-shadow:
-    0 12px 32px rgba(50, 41, 32, 0.12), 0 4px 8px rgba(50, 41, 32, 0.06);
-  --bw-glow: 0 8px 22px rgba(217, 108, 54, 0.3);
-
-  /* tldr additions */
-  --pam-ink: #a1471f; /* accent as TEXT — legible on cream */
-  --pam-code: #f6efe6; /* terminal bars + command rows */
-  --pam-code-2: #f2eae0; /* recessed terminal bodies */
-  --pam-ic-bg: #f2eae0;
-  --pam-ic-border: rgba(28, 23, 17, 0.1);
-  --pam-shadow-strong:
-    0 28px 70px rgba(50, 41, 32, 0.18), 0 6px 14px rgba(50, 41, 32, 0.06);
+  --tldr-bg: #f3f7f6;
+  --tldr-surface: #ffffff;
+  --tldr-surface-2: #e6eeec;
+  --tldr-code: #f7faf9;
+  --tldr-line: #d2dedb;
+  --tldr-line-2: #b5c6c2;
+  --tldr-fg: #0b1b2b;
+  --tldr-body: #23384b;
+  --tldr-muted: #52687c;
+  --tldr-faint: #8197a8;
+  --tldr-shadow: 0 12px 32px rgba(16, 40, 60, 0.1);
+  --tldr-shadow-strong: 0 28px 70px rgba(16, 40, 60, 0.18);
 }
 
-/* ---------- DARK (slate) — warm charcoal ---------- */
+/* ---------- DARK (slate): deep water ---------- */
 [data-md-color-scheme="slate"] {
-  --md-default-bg-color: #1c1711;
-  --md-default-bg-color--light: #322920;
-  --md-default-fg-color: #faf6f1;
-  --md-default-fg-color--light: #e6d9c9;
-  --md-default-fg-color--lighter: #b0997e;
-  --md-default-fg-color--lightest: rgba(250, 246, 241, 0.09);
+  color-scheme: dark;
+  --tldr-blue: #5aa2ff;
+  --tldr-blue-2: #7db6ff;
+  --tldr-on-blue: #061527;
+  --tldr-ink: #86bdff;
+  --tldr-blue-wash: rgba(90, 162, 255, 0.12);
+  --tldr-green: #3ddc97;
+  --tldr-green-wash: rgba(61, 220, 151, 0.12);
+  --tldr-amber: #f2c14e;
+  --tldr-red: #ff7a7a;
 
-  --md-primary-fg-color: #1c1711;
-  --md-primary-fg-color--light: #322920;
-  --md-primary-fg-color--dark: #15110b;
-  --md-primary-bg-color: #faf6f1;
-  --md-primary-bg-color--light: #d4c2ac;
-
-  --md-accent-fg-color: #de854f;
-  --md-accent-fg-color--transparent: rgba(222, 133, 79, 0.12);
-  --md-typeset-a-color: #e49e72;
-
-  --md-code-bg-color: #15110b;
-  --md-code-fg-color: #e6d9c9;
-
-  --md-footer-bg-color: #15110b;
-  --md-footer-bg-color--dark: #100d08;
-
-  --bw-orange: #de854f;
-  --bw-orange-2: #e49e72;
-  --bw-orange-3: #edbe9f;
-  --bw-orange-soft: rgba(222, 133, 79, 0.16);
-  --bw-orange-tint: rgba(222, 133, 79, 0.12);
-  --bw-green: #8fb37e;
-  --bw-amber: #e0a030;
-
-  --bw-bg: #1c1711;
-  --bw-surface: #322920;
-  --bw-sunken: #15110b;
-  --bw-fg: #faf6f1;
-  --bw-body: #f2eae0;
-  --bw-muted: #b0997e;
-  --bw-faint: #8b7559;
-  --bw-line: rgba(250, 246, 241, 0.1);
-  --bw-line-2: rgba(250, 246, 241, 0.18);
-  --bw-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-  --bw-glow: 0 8px 22px rgba(222, 133, 79, 0.28);
-
-  /* tldr additions */
-  --pam-ink: #e49e72;
-  --pam-code: #261f18;
-  --pam-code-2: #15110b;
-  --pam-ic-bg: #2a221a;
-  --pam-ic-border: rgba(250, 246, 241, 0.12);
-  --pam-shadow-strong: 0 28px 70px rgba(0, 0, 0, 0.55);
+  --tldr-bg: #0c1f33;
+  --tldr-surface: #11283f;
+  --tldr-surface-2: #17324d;
+  --tldr-code: #08182a;
+  --tldr-line: #20405e;
+  --tldr-line-2: #2e5476;
+  --tldr-fg: #eaf2f8;
+  --tldr-body: #c3d2df;
+  --tldr-muted: #92aac0;
+  --tldr-faint: #5f7d98;
+  --tldr-shadow: 0 12px 32px rgba(0, 6, 14, 0.45);
+  --tldr-shadow-strong: 0 28px 70px rgba(0, 6, 14, 0.6);
 }
 
-/* ===== Header: flat, with a soft terracotta underline ===== */
+/* ---------- Material's variables, from the tokens ---------- */
+[data-md-color-scheme="default"],
+[data-md-color-scheme="slate"] {
+  --tldr-sans: var(--md-text-font-family);
+  --tldr-mono: var(--md-code-font-family);
+
+  --md-default-bg-color: var(--tldr-bg);
+  --md-default-bg-color--light: var(--tldr-surface);
+  --md-default-bg-color--lighter: var(--tldr-surface-2);
+  --md-default-bg-color--lightest: var(--tldr-line);
+  --md-default-fg-color: var(--tldr-fg);
+  --md-default-fg-color--light: var(--tldr-muted);
+  --md-default-fg-color--lighter: var(--tldr-faint);
+  --md-default-fg-color--lightest: var(--tldr-line);
+  --md-typeset-color: var(--tldr-body);
+  --md-typeset-a-color: var(--tldr-ink);
+
+  /* The header is the page, not a coloured bar. */
+  --md-primary-fg-color: var(--tldr-bg);
+  --md-primary-fg-color--light: var(--tldr-surface);
+  --md-primary-fg-color--dark: var(--tldr-surface-2);
+  --md-primary-bg-color: var(--tldr-fg);
+  --md-primary-bg-color--light: var(--tldr-muted);
+  --md-accent-fg-color: var(--tldr-blue);
+  --md-accent-fg-color--transparent: var(--tldr-blue-wash);
+  --md-accent-bg-color: var(--tldr-on-blue);
+  --md-accent-bg-color--light: var(--tldr-on-blue);
+
+  --md-code-bg-color: var(--tldr-code);
+  --md-code-fg-color: var(--tldr-body);
+  --md-code-hl-color: var(--tldr-blue);
+  --md-code-hl-color--light: var(--tldr-blue-wash);
+  --md-code-hl-number-color: var(--tldr-ink);
+  --md-code-hl-special-color: var(--tldr-ink);
+  --md-code-hl-function-color: var(--tldr-ink);
+  --md-code-hl-constant-color: var(--tldr-ink);
+  --md-code-hl-keyword-color: var(--tldr-ink);
+  /* A quoted value in a command reads green, as in the server's site.json. */
+  --md-code-hl-string-color: var(--tldr-green);
+  --md-code-hl-name-color: var(--tldr-body);
+  --md-code-hl-operator-color: var(--tldr-muted);
+  --md-code-hl-punctuation-color: var(--tldr-muted);
+  --md-code-hl-comment-color: var(--tldr-muted);
+  --md-code-hl-generic-color: var(--tldr-muted);
+  --md-code-hl-variable-color: var(--tldr-fg);
+
+  --md-footer-bg-color: var(--tldr-bg);
+  --md-footer-bg-color--dark: var(--tldr-bg);
+  --md-footer-fg-color: var(--tldr-fg);
+  --md-footer-fg-color--light: var(--tldr-muted);
+  --md-footer-fg-color--lighter: var(--tldr-faint);
+
+  --md-admonition-fg-color: var(--tldr-body);
+  --md-admonition-bg-color: var(--tldr-surface);
+}
+
+::selection {
+  background: var(--tldr-blue);
+  color: var(--tldr-on-blue);
+}
+:focus-visible {
+  outline-color: var(--tldr-blue);
+}
+
+/* ===== Header (partials/header.html): the page's own colour, a hairline under it ===== */
 .md-header {
-  box-shadow: none;
-  border-bottom: 1px solid var(--bw-line);
-  position: relative;
+  background-color: color-mix(in srgb, var(--tldr-bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--tldr-line);
+  color: var(--tldr-fg);
 }
+.md-header,
 .md-header[data-md-state="shadow"],
 .md-header--shadow {
   box-shadow: none;
@@ -141,65 +156,46 @@
 .md-header__inner {
   min-height: 3rem;
 }
-.md-header::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 3px;
-  background: linear-gradient(
-    90deg,
-    var(--bw-orange),
-    var(--bw-orange-2) 55%,
-    var(--bw-orange-3)
-  );
-  opacity: 0.9;
-}
 
-/* Header / drawer wordmark lockup: logo + stacked "tldr / BITWISE MEDIA
-   GROUP" (partials/header.html, partials/nav.html) */
-.pam-headmark {
+/* The lockup (partials/tldr-lockup.html): the mark, "tldr" in mono, a muted "docs". */
+.tldr-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: inherit;
   line-height: 1;
+  color: var(--tldr-fg);
+  text-decoration: none;
 }
-.pam-headmark img {
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
+.tldr-brand:hover {
+  color: var(--tldr-fg);
 }
-.pam-headmark__text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1;
+.tldr-brand svg {
+  width: 28px;
+  height: 28px;
+  flex: none;
 }
-.pam-headmark__name {
-  font-family: var(--md-code-font-family, "JetBrains Mono", monospace);
+.tldr-brand__word {
+  font-family: var(--tldr-mono);
   font-weight: 700;
-  font-size: 17px;
-  letter-spacing: -0.01em;
-  color: var(--bw-fg);
+  font-size: 19px;
+  letter-spacing: -0.02em;
 }
-.pam-headmark__sub {
-  font-family: var(--md-code-font-family, "JetBrains Mono", monospace);
-  font-size: 8px;
-  letter-spacing: 0.3em;
-  color: var(--bw-orange-2);
-  margin-top: 4px;
+.tldr-brand__site {
+  font-family: var(--tldr-sans);
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--tldr-muted);
 }
-.pam-headmark:hover {
-  opacity: 0.85;
+.md-nav__title .tldr-brand {
+  color: var(--tldr-fg);
 }
+
 /* Material lays the header title out for cross-fading page "topics": the title
    is a fixed 2.4rem-tall cell and .md-header__topic is position:absolute (so it
-   carries no width and pins to the top). We render a single static wordmark, so
-   undo that — let the lockup flow, size the title to its content, and vertically
-   centre it. */
+   carries no width and pins to the top). We render a single static lockup, so
+   undo that: let it flow, size the title to its content, and centre it. */
 .md-header__title {
-  flex-grow: 1;
+  flex-grow: 0;
   height: auto;
   line-height: 1;
   margin-right: 0;
@@ -218,926 +214,1020 @@
   flex-grow: 0;
   overflow: visible;
 }
-.md-nav__title .pam-headmark__name {
-  color: var(--bw-fg);
+/* ... and keep it: Material fades the title out for the page's name once the
+   first heading scrolls away. The lockup is the only way home, so it stays. */
+.md-header__title--active .md-header__topic {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  z-index: auto;
 }
 
-/* ===== Doc pages ===== */
-.md-footer {
-  border-top: 1px solid var(--bw-line);
+/* The nav's sections, as the server's header would carry them. */
+.tldr-sections {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  margin-left: 18px;
 }
-[dir="ltr"] .md-search__input {
-  border-radius: 8px;
-}
-.md-nav__link--active,
-.md-nav__item .md-nav__link--active {
-  color: var(--md-accent-fg-color);
-}
-.md-typeset .md-typeset__table {
-  border-color: var(--bw-line);
-}
-.md-typeset table:not([class]) th {
-  background: var(--bw-sunken);
-  color: var(--bw-fg);
-}
-.md-typeset .admonition,
-.md-typeset details {
-  border-left-width: 3px;
-  border-radius: 8px;
-}
-.md-typeset .tabbed-labels > label > [href]:first-child,
-.md-typeset .tabbed-set > input:checked + label {
-  color: var(--md-accent-fg-color);
-}
-
-/* Inline-code chips. Material's default --md-code-bg-color sits darker than the
-   page in dark mode, so a bare inline chip nearly vanishes; --pam-ic-bg gives it
-   a raised surface with a hairline border instead. Scoped to inline code (a
-   <code> not inside a <pre>) so fenced blocks keep their own sunken panel. */
-.md-typeset :not(pre) > code {
-  background-color: var(--pam-ic-bg);
-  border: 1px solid var(--pam-ic-border);
-}
-
-/* ============================================================
-   LANDING PAGE  (.pam) — injected by overrides/home.html.
-   The dotty landing's structure in the parent palette: it reads
-   the scheme-scoped --bw-* / --pam-* tokens above, so it follows
-   the dark/light toggle — cream in light mode, warm charcoal in
-   dark. Terracotta is the FILL colour (buttons, dots, icon
-   tiles); --pam-ink is the accent used as TEXT.
-   ============================================================ */
-.pam {
-  --pam-mono: var(--md-code-font-family, "JetBrains Mono", ui-monospace, monospace);
-  --pam-sans: var(--md-text-font-family, "Hanken Grotesk", system-ui, sans-serif);
-  --pam-r: 10px;
-
-  background: var(--bw-bg);
-  color: var(--bw-body);
-  font-family: var(--pam-sans);
-  line-height: 1.55;
-}
-.pam * {
-  box-sizing: border-box;
-}
-.pam a {
+.tldr-sections a {
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 14.5px;
+  color: var(--tldr-body);
   text-decoration: none;
 }
-.pam code {
-  font-family: var(--pam-mono);
+.tldr-sections a:hover {
+  color: var(--tldr-fg);
+  background: var(--tldr-surface);
 }
-
-/* ---- HERO ---- */
-.pam-hero {
-  position: relative;
-  overflow: hidden;
-}
-.pam-hero__grid {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.6;
-  background-image:
-    linear-gradient(var(--bw-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--bw-line) 1px, transparent 1px);
-  background-size: 46px 46px;
-  -webkit-mask-image: radial-gradient(120% 80% at 50% 0%, #000 30%, transparent 72%);
-  mask-image: radial-gradient(120% 80% at 50% 0%, #000 30%, transparent 72%);
-}
-.pam-hero__glow {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      820px 380px at 78% -8%,
-      color-mix(in oklab, var(--bw-orange) 16%, transparent),
-      transparent
-    ),
-    radial-gradient(
-      620px 360px at 8% 6%,
-      color-mix(in oklab, var(--bw-amber) 9%, transparent),
-      transparent
-    );
-}
-.pam-hero__mark {
-  position: absolute;
-  right: -120px;
-  top: -70px;
-  width: 560px;
-  max-width: 70vw;
-  opacity: 0.05;
-  pointer-events: none;
-  user-select: none;
-}
-.pam-hero__inner {
-  position: relative;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 76px 24px 52px;
-  text-align: center;
-}
-.pam-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 24px;
-  font-family: var(--pam-mono);
-  font-size: 12px;
+.tldr-sections a[aria-current="true"] {
+  color: var(--tldr-fg);
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--pam-ink);
-  border: 1px solid color-mix(in oklab, var(--bw-orange) 35%, transparent);
-  background: var(--bw-orange-tint);
-  padding: 5px 13px;
-  border-radius: 999px;
 }
-.pam-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--bw-green);
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--bw-green) 22%, transparent);
-  animation: pam-pulse 1.8s ease-in-out infinite;
-}
-.pam-title {
-  margin: 0;
-  font-family: var(--pam-sans);
-  font-weight: 800;
-  font-size: clamp(42px, 7vw, 78px);
-  line-height: 1.04;
-  letter-spacing: -0.02em;
-  color: var(--bw-fg);
-}
-.pam-title em {
-  font-style: normal;
-  color: var(--bw-orange);
-}
-.pam-lede {
-  margin: 22px auto 0;
-  max-width: 660px;
-  font-size: 18px;
-  line-height: 1.65;
-  color: var(--bw-muted);
-  text-wrap: pretty;
-}
-.pam-lede code {
-  font-size: 0.88em;
-  color: var(--pam-ink);
+@media screen and (max-width: 76.234375em) {
+  .tldr-sections {
+    display: none;
+  }
+  .md-header__title {
+    flex-grow: 1;
+  }
 }
 
-/* install terminal block */
-.pam-term {
-  max-width: 640px;
-  margin: 30px auto 0;
-  text-align: left;
-  overflow: hidden;
-  background: var(--bw-surface);
-  border: 1px solid var(--bw-line);
-  border-radius: var(--pam-r);
-  box-shadow: var(--bw-shadow);
+/* ===== Doc pages: sidebar (.md-nav--primary), TOC (.md-nav--secondary) ===== */
+.md-nav {
+  font-size: 0.72rem;
 }
-.pam-term__bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
+.md-nav--primary .md-nav__link {
+  color: var(--tldr-body);
 }
-.pam-dots {
-  display: flex;
-  gap: 6px;
+.md-nav--primary .md-nav__link:hover,
+.md-nav--primary .md-nav__link:focus {
+  color: var(--tldr-fg);
 }
-.pam-dots i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-.pam-dots i:nth-child(1) {
-  background: var(--bw-orange);
-}
-.pam-dots i:nth-child(2) {
-  background: var(--bw-amber);
-}
-.pam-dots i:nth-child(3) {
-  background: var(--bw-green);
-}
-.pam-term__bar span {
-  margin-left: 6px;
-  font-family: var(--pam-mono);
-  font-size: 11px;
-  color: var(--bw-muted);
-}
-
-/* a copyable command row ($ cmd  + copy button) */
-.pam-copy {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 44px 11px 14px;
-  background: var(--pam-code);
-  border-top: 1px solid var(--bw-line);
-}
-.pam-copy .pam-p,
-.pam-cmd .pam-p {
-  color: var(--pam-ink);
-  font-family: var(--pam-mono);
-  font-size: 13px;
-}
-.pam-copy code {
-  flex: 1;
-  font-size: 13px;
-  color: var(--bw-fg);
-  background: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* buttons */
-.pam-cta {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 28px;
-  flex-wrap: wrap;
-}
-.pam-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  font-family: var(--pam-sans);
-  font-size: 15px;
+/* Section titles (a nested item's own link) are headings, not links. */
+.md-nav--primary .md-nav__item--nested > .md-nav__link {
+  color: var(--tldr-fg);
   font-weight: 600;
-  line-height: 1;
-  padding: 13px 22px;
-  border-radius: var(--pam-r);
-  border: 1px solid transparent;
-  transition:
-    transform 0.15s,
-    box-shadow 0.15s,
-    background 0.15s,
-    border-color 0.15s,
-    color 0.15s;
 }
-.pam-btn svg {
-  width: 17px;
-  height: 17px;
-  flex-shrink: 0;
+.md-nav--primary .md-nav__item .md-nav__link--active {
+  color: var(--tldr-fg);
+  font-weight: 600;
 }
-.pam-btn--primary {
-  background: var(--bw-orange);
-  color: #fff;
+/* Every link gets the same inset, so the active one's wash doesn't push it out
+   of line with its siblings. */
+@media screen and (min-width: 76.25em) {
+  .md-nav--primary .md-nav__link {
+    padding: 3px 10px;
+    border-radius: 6px;
+  }
+  .md-nav--primary .md-nav__item .md-nav__link--active {
+    background: var(--tldr-blue-wash);
+    box-shadow: inset 2px 0 0 var(--tldr-blue);
+  }
 }
-.pam-btn--primary:hover {
-  background: var(--bw-orange-2);
-  color: #fff;
-  box-shadow: var(--bw-glow);
-  transform: translateY(-1px);
-}
-.pam-btn--secondary {
-  background: var(--bw-surface);
-  color: var(--bw-body);
-  border-color: var(--bw-line-2);
-}
-.pam-btn--secondary:hover {
-  border-color: var(--bw-orange);
-  color: var(--pam-ink);
-}
-.pam-btn--ghost {
+.md-nav--secondary .md-nav__title {
+  color: var(--tldr-fg);
+  font-weight: 600;
+  box-shadow: none;
   background: transparent;
-  color: var(--bw-muted);
-  padding-left: 12px;
-  padding-right: 12px;
 }
-.pam-btn--ghost:hover {
-  color: var(--pam-ink);
+.md-nav--secondary .md-nav__list .md-nav__link {
+  margin-top: 0;
+  padding: 4px 0 4px 12px;
+  border-left: 1px solid var(--tldr-line);
+  color: var(--tldr-body);
+}
+.md-nav--secondary .md-nav__list .md-nav__link:hover {
+  color: var(--tldr-fg);
+}
+.md-nav--secondary .md-nav__list .md-nav__link--active,
+.md-nav--secondary .md-nav__list .md-nav__link--passed.md-nav__link--active {
+  color: var(--tldr-ink);
+  border-left-color: var(--tldr-blue);
+}
+[dir="ltr"] .md-search__input,
+.md-search__button {
+  border-radius: 8px;
 }
 
-/* ---- TERMINAL SHOWCASE ---- */
-.pam-shot {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 8px 24px 4px;
+/* ===== Typeset (.md-typeset): the article ===== */
+.md-typeset {
+  color: var(--tldr-body);
+  line-height: 1.7;
 }
-.pam-shot__frame {
-  background: var(--pam-code-2);
-  border: 1px solid var(--bw-line);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: var(--pam-shadow-strong);
-}
-.pam-shot__bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--bw-line);
-  background: var(--pam-code);
-  font-family: var(--pam-mono);
-}
-.pam-shot__bar .pam-dots i {
-  width: 11px;
-  height: 11px;
-}
-.pam-title-sm {
-  margin-left: 6px;
-  font-size: 11.5px;
-  color: var(--bw-muted);
-}
-.pam-live {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--pam-ink);
-}
-.pam-panes {
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-}
-.pam-pane {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.pam-pane + .pam-pane {
-  border-left: 1px solid var(--bw-line);
-}
-.pam-pane__head {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 11px;
-  border-bottom: 1px solid var(--bw-line);
-  background: var(--pam-code);
-}
-.pam-pane__head b {
-  font-family: var(--pam-mono);
-  font-size: 10px;
-  color: #fff;
-  background: var(--bw-orange);
-  border-radius: 4px;
-  padding: 1px 5px;
+.md-typeset h1 {
+  margin: 0 0 16px;
   font-weight: 700;
+  font-size: 2.1em;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--tldr-fg);
 }
-.pam-pane__head span {
-  font-family: var(--pam-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--bw-muted);
+.md-typeset h2 {
+  margin: 2.2em 0 0.6em;
+  font-weight: 700;
+  font-size: 1.45em;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--tldr-fg);
 }
-.pam-pane__body {
-  padding: 12px 14px;
-  font-family: var(--pam-mono);
-  font-size: 12px;
-  line-height: 1.85;
-  color: var(--bw-body);
-  overflow: hidden;
-}
-.pam-pane__body > div {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pam-toml .s {
-  color: var(--pam-ink);
+.md-typeset h3 {
   font-weight: 600;
+  color: var(--tldr-fg);
 }
-.pam-toml .k {
-  color: var(--bw-fg);
+.md-typeset .headerlink {
+  color: var(--tldr-faint);
 }
-.pam-toml .v {
-  color: var(--bw-green);
+.md-typeset .headerlink:hover,
+.md-typeset :target > .headerlink {
+  color: var(--tldr-ink);
 }
-.pam-toml .c {
-  color: var(--bw-faint);
+.md-typeset strong {
+  color: var(--tldr-fg);
 }
-.pam-run {
-  display: flex;
-  gap: 10px;
-}
-.pam-run .t {
-  width: 52px;
-  flex-shrink: 0;
-  color: var(--pam-ink);
-}
-.pam-run .d {
-  flex: 1;
-  min-width: 0;
-  color: var(--bw-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pam-run .ok {
-  color: var(--bw-green);
-}
-.pam-pane__sep {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--bw-line);
-}
-.pam-ok {
-  color: var(--bw-green);
-}
-.pam-dim {
-  color: var(--bw-muted);
-}
-.pam-blink {
-  display: inline-block;
-  width: 7px;
-  height: 13px;
-  background: var(--bw-orange);
-  vertical-align: middle;
-  margin-left: 1px;
-  animation: pam-blink 1s steps(1) infinite;
-}
-.pam-shot__cap {
-  text-align: center;
-  font-size: 14px;
-  color: var(--bw-muted);
-  margin: 16px 2px 0;
-}
-.pam-shot__cap b {
-  color: var(--bw-fg);
-  font-weight: 600;
-}
-.pam-shot__cap code {
+.md-typeset ol li::marker {
+  font-family: var(--tldr-mono);
+  color: var(--tldr-blue);
   font-size: 0.9em;
-  color: var(--pam-ink);
 }
 
-/* ---- MARQUEE ---- */
-.pam-marquee {
-  overflow: hidden;
-  border-top: 1px solid var(--bw-line);
-  border-bottom: 1px solid var(--bw-line);
-  padding: 13px 0;
-  margin-top: 44px;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+/* Inline code: a raised chip that reads on both schemes. */
+.md-typeset :not(pre) > code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background-color: var(--tldr-surface-2);
+  color: var(--tldr-fg);
+  box-shadow: none;
+  overflow-wrap: anywhere;
 }
-.pam-marquee__track {
-  display: flex;
-  width: max-content;
-  animation: pam-marquee 48s linear infinite;
-}
-.pam-marquee__track span {
-  font-family: var(--pam-mono);
-  font-size: 12.5px;
-  color: var(--bw-muted);
-  padding: 0 22px;
-  border-right: 1px solid var(--bw-line);
-  white-space: nowrap;
-}
-
-/* ---- STATS ---- */
-.pam-stats-wrap {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 0 24px;
-}
-.pam-stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border: 1px solid var(--bw-line);
-  border-top: none;
-  border-radius: 0 0 12px 12px;
-  overflow: hidden;
-}
-.pam-stat {
-  padding: 22px 20px;
-  background: var(--bw-surface);
-}
-.pam-stat + .pam-stat {
-  border-left: 1px solid var(--bw-line);
-}
-.pam-stat b {
-  display: block;
-  font-family: var(--pam-sans);
-  font-weight: 800;
-  font-size: clamp(24px, 3vw, 32px);
-  letter-spacing: -0.02em;
-  color: var(--bw-fg);
-}
-.pam-stat b.pam-ink {
-  color: var(--bw-orange);
-}
-.pam-stat small {
-  display: block;
-  font-family: var(--pam-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--bw-muted);
-  margin-top: 4px;
-}
-
-/* ---- SECTIONS ---- */
-.pam-section {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 72px 24px 0;
-}
-.pam-section--last {
-  padding-bottom: 84px;
-}
-.pam-eyebrow {
-  margin: 0;
-  font-family: var(--pam-mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: var(--pam-ink);
-}
-.pam-lead {
-  margin: 10px 0 28px;
-  font-family: var(--pam-sans);
-  font-size: clamp(24px, 3.4vw, 34px);
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  color: var(--bw-fg);
-  max-width: 780px;
-  text-wrap: balance;
-}
-.pam-lead--sm {
-  margin: 10px 0 24px;
-  font-family: var(--pam-sans);
-  font-size: clamp(20px, 2.6vw, 26px);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--bw-fg);
-}
-.pam-lead--sm code {
-  font-size: 0.82em;
-  color: var(--pam-ink);
+/* A heading that is a command (## `tldr serve`) is an identifier: mono, no
+   chip. After the chip rule, which has the same specificity. The TOC lists
+   the same headings, so its code drops the chip too. */
+.md-typeset h2 code,
+.md-typeset h3 code,
+.md-nav code {
+  padding: 0;
+  border: 0;
   background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: 0.92em;
+  letter-spacing: -0.02em;
+}
+/* Code blocks (.highlight): a sunken panel with a hairline; the copy button
+   keeps clear of the text. */
+.md-typeset pre > code {
+  border: 1px solid var(--tldr-line);
+  border-radius: 10px;
+  background-color: var(--tldr-code);
+  color: var(--tldr-body);
+}
+.md-typeset .highlight :is(.md-code__nav, .md-clipboard) {
+  top: 6px;
+  right: 6px;
+}
+.md-typeset .highlight:has(:is(.md-code__nav, .md-clipboard)) pre > code {
+  padding-right: 48px;
 }
 
-/* connected feature grid */
-.pam-conn {
-  border: 1px solid var(--bw-line);
-  border-radius: 12px;
+/* Tables: a hairline frame, surface header, rules between rows. */
+.md-typeset table:not([class]) {
+  border: 1px solid var(--tldr-line);
+  border-radius: 10px;
+  font-size: 0.74rem;
+  box-shadow: none;
   overflow: hidden;
 }
-.pam-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+.md-typeset table:not([class]) th {
+  background: var(--tldr-surface);
+  color: var(--tldr-fg);
+  font-weight: 600;
+  border-bottom: 1px solid var(--tldr-line-2);
 }
-.pam-grid-3 > * {
-  border-left: 1px solid var(--bw-line);
-  border-top: 1px solid var(--bw-line);
+.md-typeset table:not([class]) td {
+  border-top: 1px solid var(--tldr-line);
+  vertical-align: top;
 }
-.pam-grid-3 > :nth-child(3n + 1) {
-  border-left: none;
+.md-typeset table:not([class]) tbody tr:hover {
+  background: var(--tldr-blue-wash);
+  box-shadow: none;
 }
-.pam-grid-3 > :nth-child(-n + 3) {
-  border-top: none;
+/* A flag, a value or a path in a table is one token: never broken mid-word. */
+.md-typeset table:not([class]) td code {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
-.pam-feat {
-  padding: 24px;
-  background: var(--bw-surface);
-}
-.pam-glyph {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 15px;
-  color: #fff;
-}
-.pam-glyph svg {
-  width: 20px;
-  height: 20px;
-}
-.pam-feat h3 {
-  margin: 0 0 7px;
-  font-family: var(--pam-sans);
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--bw-fg);
-}
-.pam-feat p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--bw-muted);
-  text-wrap: pretty;
-}
-.pam-feat p code {
-  font-size: 0.9em;
-  color: var(--bw-fg);
+.md-typeset table:not([class]) td:first-child code {
+  color: var(--tldr-ink);
   background: none;
   padding: 0;
 }
 
-/* chart cards */
-.pam-card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
+/* Admonitions: note = blue, success = green (a publish landed), warning = amber, danger = red.
+   Material tints each kind with `.md-typeset .admonition:is(.warning, ...)` (three classes), so
+   the frame doubles .md-typeset to match it and wins by coming later. */
+.md-typeset.md-typeset :is(.admonition, details) {
+  --tldr-adm: var(--tldr-blue);
+  border: 1px solid var(--tldr-line);
+  border-left: 3px solid var(--tldr-adm);
+  border-radius: 10px;
+  background: var(--tldr-surface);
+  box-shadow: none;
+  color: var(--tldr-body);
 }
-.pam-card {
-  display: flex;
-  flex-direction: column;
-  padding: 22px;
-  border-radius: 12px;
-  border: 1px solid var(--bw-line);
-  background: var(--bw-surface);
-  color: var(--bw-body);
-  transition:
-    transform 0.18s,
-    box-shadow 0.18s,
-    border-color 0.18s;
+.md-typeset :is(.admonition, details):is(.success, .check, .done) {
+  --tldr-adm: var(--tldr-green);
 }
-.pam-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--bw-shadow);
-  border-color: color-mix(in oklab, var(--bw-orange) 45%, transparent);
+.md-typeset :is(.admonition, details):is(.warning, .caution, .attention) {
+  --tldr-adm: var(--tldr-amber);
 }
-.pam-card__name {
-  font-family: var(--pam-mono);
-  font-size: 19px;
-  font-weight: 700;
-  color: var(--pam-ink);
+.md-typeset :is(.admonition, details):is(.danger, .error, .failure, .fail, .missing, .bug) {
+  --tldr-adm: var(--tldr-red);
 }
-.pam-card p {
-  margin: 8px 0 16px;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--bw-muted);
-  text-wrap: pretty;
-}
-.pam-card p code {
-  font-size: 0.9em;
-  color: var(--bw-fg);
-}
-.pam-card > code {
-  margin-top: auto;
-  align-self: flex-start;
-  font-size: 11.5px;
-  color: var(--bw-muted);
-  padding: 4px 10px 4px 22px;
-  border: 1px solid var(--bw-line-2);
-  border-radius: 7px;
-  position: relative;
-}
-.pam-card > code::before {
-  content: "";
-  position: absolute;
-  left: 9px;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: var(--bw-orange);
-}
-.pam-card--common > code::before {
-  background: var(--bw-green);
-}
-
-/* ---- CONTRACT (command list) ---- */
-.pam-cmdcard {
-  background: var(--pam-code-2);
-  border: 1px solid var(--bw-line);
-  border-radius: 12px;
-  overflow: hidden;
-  max-width: 780px;
-}
-.pam-cmdcard__bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--bw-line);
-  background: var(--pam-code);
-}
-.pam-cmdcard__bar svg {
-  width: 14px;
-  height: 14px;
-  color: var(--pam-ink);
-}
-.pam-cmdcard__bar span {
-  font-family: var(--pam-mono);
-  font-size: 11.5px;
-  color: var(--bw-muted);
-}
-.pam-cmdcard__list {
-  padding: 8px 0;
-}
-.pam-cmdrow {
-  display: flex;
-  gap: 16px;
-  padding: 7px 16px;
-  flex-wrap: wrap;
-}
-.pam-cmdrow + .pam-cmdrow {
-  border-top: 1px solid color-mix(in oklab, var(--bw-line) 60%, transparent);
-}
-.pam-cmdrow code {
-  font-size: 13px;
-  color: var(--bw-fg);
-  background: none;
-  min-width: 180px;
-}
-.pam-cmdrow code .p {
-  color: var(--pam-ink);
-}
-.pam-cmdrow .cmt {
-  font-family: var(--pam-mono);
-  font-size: 12.5px;
-  color: var(--bw-muted);
-  flex: 1;
-}
-
-/* ---- STEPS ---- */
-.pam-steps {
-  margin-top: 24px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-}
-.pam-step {
-  background: var(--bw-surface);
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.pam-step + .pam-step {
-  border-left: 1px solid var(--bw-line);
-}
-.pam-step__body {
-  padding: 24px 24px 18px;
-  flex: 1;
-}
-.pam-step__num {
-  font-family: var(--pam-mono);
-  font-size: 13px;
+.md-typeset :is(.admonition, details) > :is(.admonition-title, summary) {
+  background: transparent;
+  border: 0;
+  color: var(--tldr-fg);
   font-weight: 600;
-  color: var(--pam-ink);
-  margin-bottom: 12px;
 }
-.pam-step h3 {
-  margin: 0 0 7px;
-  font-family: var(--pam-sans);
-  font-size: 19px;
-  font-weight: 700;
-  color: var(--bw-fg);
+.md-typeset :is(.admonition, details) > :is(.admonition-title, summary)::before {
+  background-color: var(--tldr-adm);
 }
-.pam-step p {
+
+/* Content tabs (.tabbed-set): the selected tab is fg with a blue underline. */
+.md-typeset .tabbed-labels {
+  box-shadow: 0 -1px 0 var(--tldr-line) inset;
+}
+.md-typeset .tabbed-labels > label {
+  color: var(--tldr-muted);
+}
+.md-typeset .tabbed-labels > label:hover {
+  color: var(--tldr-fg);
+}
+.md-typeset .tabbed-set > input:checked + label,
+.md-typeset .tabbed-labels > label > [href]:first-child {
+  color: var(--tldr-fg);
+}
+.md-typeset .tabbed-labels::before {
+  background: var(--tldr-blue);
+}
+
+/* Buttons (.md-button): the same as the server's. */
+.md-typeset .md-button {
+  border: 1px solid var(--tldr-line-2);
+  border-radius: 8px;
+  background: var(--tldr-surface);
+  color: var(--tldr-fg);
+  font-weight: 500;
+}
+.md-typeset .md-button:hover {
+  border-color: var(--tldr-blue);
+  color: var(--tldr-fg);
+  background: var(--tldr-surface);
+}
+.md-typeset .md-button--primary {
+  background: var(--tldr-blue);
+  border-color: var(--tldr-blue);
+  color: var(--tldr-on-blue);
+}
+.md-typeset .md-button--primary:hover {
+  background: var(--tldr-blue-2);
+  border-color: var(--tldr-blue-2);
+  color: var(--tldr-on-blue);
+}
+
+/* ===== Footer (.md-footer): prev / next as two cards, then the meta line ===== */
+.md-footer {
+  border-top: 1px solid var(--tldr-line);
+  color: var(--tldr-fg);
+}
+.md-footer__inner {
+  gap: 12px;
+  padding: 16px 0.8rem;
+}
+.md-footer__link {
+  flex: 1 1 0;
   margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--bw-muted);
+  padding: 12px 14px;
+  border: 1px solid var(--tldr-line);
+  border-radius: 10px;
+  color: var(--tldr-fg);
 }
-.pam-step p code {
-  font-size: 0.9em;
-  color: var(--bw-fg);
+.md-footer__link:hover,
+.md-footer__link:focus {
+  border-color: var(--tldr-blue);
+  opacity: 1;
 }
-.pam-step__alt {
+.md-footer__link--next {
+  justify-content: flex-end;
+  text-align: right;
+}
+.md-footer__title {
+  font-weight: 600;
+}
+.md-footer__direction {
+  color: var(--tldr-muted);
+  opacity: 1;
+}
+.md-footer-meta {
+  background: var(--tldr-bg);
+  border-top: 1px solid var(--tldr-line);
+  color: var(--tldr-muted);
+}
+.md-footer-meta .md-copyright,
+.md-footer-meta .md-copyright a {
+  color: var(--tldr-muted);
+}
+.md-footer-meta .md-copyright a:hover {
+  color: var(--tldr-fg);
+}
+.md-social__link svg {
+  fill: var(--tldr-muted);
+}
+
+/* ============================================================
+   LANDING (overrides/home.html). Sizes are px, not rem: Material scales the
+   root font size with the viewport, and the landing has its own scale.
+   ============================================================ */
+.tldrs {
+  color: var(--tldr-body);
+  font-family: var(--tldr-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.tldrs code {
+  font-family: var(--tldr-mono);
+  font-size: 0.86em;
+  color: var(--tldr-fg);
+}
+.tldrs a {
+  color: var(--tldr-ink);
+  text-underline-offset: 3px;
+}
+.tldrs a:hover {
+  color: var(--tldr-blue-2);
+}
+.tldr-wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+@media (max-width: 640px) {
+  .tldr-wrap {
+    padding: 0 16px;
+  }
+}
+.tldr-nw {
+  white-space: nowrap;
+}
+
+/* Buttons, as the server's pages draw them. */
+.tldr-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-top: 12px;
-  font-size: 14px;
-  color: var(--pam-ink);
-  font-weight: 600;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--tldr-line-2);
+  border-radius: 8px;
+  background: var(--tldr-surface);
+  color: var(--tldr-fg);
+  font: 500 13.5px/1 var(--tldr-sans);
+  text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
 }
-.pam-step__alt svg {
-  width: 14px;
-  height: 14px;
-  transition: transform 0.15s ease;
+.tldrs a.tldr-btn {
+  color: var(--tldr-fg);
 }
-.pam-step__alt:hover svg {
-  transform: translateX(3px);
+.tldr-btn:hover,
+.tldrs a.tldr-btn:hover {
+  border-color: var(--tldr-blue);
+  color: var(--tldr-fg);
 }
-.pam-cmd {
-  position: relative;
+.tldr-btn--primary,
+.tldrs a.tldr-btn--primary {
+  background: var(--tldr-blue);
+  border-color: var(--tldr-blue);
+  color: var(--tldr-on-blue);
+}
+.tldr-btn--primary:hover,
+.tldrs a.tldr-btn--primary:hover {
+  background: var(--tldr-blue-2);
+  border-color: var(--tldr-blue-2);
+  color: var(--tldr-on-blue);
+}
+.tldr-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.tldr-btn:disabled:hover {
+  border-color: var(--tldr-line-2);
+}
+.tldr-btn--primary:disabled:hover {
+  background: var(--tldr-blue);
+  border-color: var(--tldr-blue);
+}
+
+/* ---- HERO ---- */
+.tldrs-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 592px);
+  gap: 56px;
+  align-items: start;
+  padding: 72px 0 40px;
+}
+@media (max-width: 1080px) {
+  .tldrs-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+    padding-top: 48px;
+  }
+}
+.tldrs-hero h1 {
+  margin: 0 0 20px;
+  max-width: 12ch;
+  font: 700 clamp(42px, 5.4vw, 70px) / 1.02 var(--tldr-sans);
+  letter-spacing: -0.04em;
+  color: var(--tldr-fg);
+  text-wrap: balance;
+}
+.tldrs-lede {
+  margin: 0 0 28px;
+  max-width: 544px;
+  font-size: 18.5px;
+  line-height: 1.6;
+}
+
+/* A command row with a copy button: wraps whole, never clipped. */
+.tldrs-install {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 544px;
+  margin: 0 0 18px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--tldr-line-2);
+  border-radius: 10px;
+  background: var(--tldr-code);
+  font-size: 13.5px;
+}
+.tldrs-install code {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 1.5;
+  font-size: inherit;
+}
+.tldrs .p {
+  color: var(--tldr-faint);
+  user-select: none;
+}
+/* zensical's own copy button, made static inside the row and always shown. */
+.tldrs-install .md-code__nav {
+  position: static;
+  flex: none;
+  align-self: center;
+  opacity: 1;
+  transform: none;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+.tldrs-install .md-code__button {
+  opacity: 1;
+}
+.tldrs-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.tldrs-cta .tldr-btn {
+  height: 42px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+
+/* ---- THE LIVE PUBLISH: the server's deploy ledger, with a run button ---- */
+.tldrs-demo-wrap {
+  margin: 0;
+}
+.tldrs-demo {
+  border: 1px solid var(--tldr-line-2);
+  border-radius: 14px;
+  background: var(--tldr-surface);
+  box-shadow: var(--tldr-shadow);
+  overflow: hidden;
+}
+.tldrs-demo__cmd {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 11px 16px;
-  border-top: 1px solid var(--bw-line);
-  background: var(--pam-code);
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid var(--tldr-line);
+  background: var(--tldr-code);
 }
-.pam-cmd code {
-  flex: 1;
-  font-size: 12px;
-  color: var(--bw-fg);
-  background: none;
+.tldrs-demo__cmd code {
+  flex: 1 1 288px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.tldrs-demo__run {
+  display: flex;
+  gap: 6px;
+}
+.tldrs-demo__body {
+  padding: 6px 16px 4px;
+}
+.tldrs-demo__where {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0 8px;
+  font-size: 13px;
+  color: var(--tldr-muted);
+}
+.tldrs-demo__where code {
+  color: var(--tldr-body);
+  font-size: 12.5px;
+}
+.tldrs-demo__out {
+  margin: 0;
+  min-height: 3.6em;
+  padding: 12px 16px 14px;
+  border-top: 1px dashed var(--tldr-line-2);
+  font: 12.5px/1.55 var(--tldr-mono);
+  color: var(--tldr-muted);
+  overflow-wrap: anywhere;
+}
+.tldrs-demo__out .g {
+  color: var(--tldr-green);
+  font-weight: 600;
+}
+.tldrs-demo__out .r {
+  color: var(--tldr-red);
+  font-weight: 600;
+}
+.tldrs-demo__cap {
+  margin: 12px 4px 0;
+  font-size: 14.5px;
+  color: var(--tldr-muted);
+}
+
+/* The ledger: deploys newest first, with site.json's pointer beside the live one. */
+.tldr-ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tldr-deploy {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--tldr-line);
+}
+.tldr-deploy__ptr {
+  font: 12px var(--tldr-mono);
+  color: var(--tldr-green);
   white-space: nowrap;
+}
+.tldr-deploy__ptr svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-left: 2px;
+}
+.tldr-deploy__when {
+  color: var(--tldr-fg);
+  font-size: 14px;
+}
+.tldr-deploy__id {
+  grid-column: 2;
+  font: 12px var(--tldr-mono);
+  color: var(--tldr-muted);
+  overflow-wrap: anywhere;
+}
+.tldr-deploy__state {
+  grid-column: 2;
+  font-size: 13px;
+  color: var(--tldr-muted);
+}
+.tldr-deploy--live .tldr-deploy__when {
+  font-weight: 600;
+}
+.tldr-deploy--live .tldr-deploy__state {
+  color: var(--tldr-green);
+}
+.tldr-deploy--gone {
+  opacity: 0.62;
+}
+.tldr-deploy--gone .tldr-deploy__when {
+  text-decoration: line-through;
+  text-decoration-color: var(--tldr-faint);
+}
+.tldr-deploy--partial .tldr-deploy__state {
+  color: var(--tldr-amber);
+}
+/* An upload in flight: blue until the pointer moves. */
+.tldr-deploy--uploading .tldr-deploy__when,
+.tldr-deploy--uploading .tldr-deploy__state {
+  color: var(--tldr-ink);
+}
+.tldrs-bar {
+  grid-column: 2;
+  height: 3px;
+  margin: 4px 0 2px;
+  border-radius: 2px;
+  background: var(--tldr-line);
   overflow: hidden;
-  text-overflow: ellipsis;
-  padding-right: 28px;
 }
-
-/* Copy buttons reuse zensical's .md-code__nav / .md-code__button styling; the
-   row just provides the positioning context. The wiring is the inline script in
-   overrides/home.html (scoped to .pam-copy / .pam-cmd so it never touches
-   zensical's own code-block copy buttons). */
-.pam-copy .md-code__nav,
-.pam-cmd .md-code__nav {
-  position: absolute;
-  top: 50%;
-  right: 10px;
-  transform: translateY(-50%);
+.tldrs-bar i {
+  display: block;
+  height: 100%;
+  background: var(--tldr-blue);
 }
-
-/* ---- keyframes ---- */
-@keyframes pam-blink {
-  50% {
+/* The pointer arrives: the one moment of motion on the page. */
+.tldr-deploy--live .tldr-deploy__ptr[data-moved="true"] {
+  animation: tldrs-ptr 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tldr-deploy[data-new="true"] {
+  animation: tldrs-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes tldrs-ptr {
+  from {
+    transform: translateY(14px);
     opacity: 0;
   }
 }
-@keyframes pam-marquee {
+@keyframes tldrs-in {
   from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
+    opacity: 0;
+    transform: translateY(-6px);
   }
 }
-@keyframes pam-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
+
+/* ---- SECTIONS: a heading and a sentence in the gutter, the content beside it.
+   --stack puts the heading above, for content that needs the full width. ---- */
+.tldrs-sec {
+  display: grid;
+  grid-template-columns: minmax(0, 288px) minmax(0, 1fr);
+  gap: 24px 56px;
+  padding: 56px 0;
+  border-top: 1px solid var(--tldr-line-2);
+}
+.tldrs-sec--stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tldrs-sec--stack .tldrs-sec__head {
+  max-width: 640px;
+}
+.tldrs-sec--last {
+  padding-bottom: 88px;
+}
+@media (max-width: 900px) {
+  .tldrs-sec {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 44px 0;
   }
 }
+.tldrs-sec__head h2 {
+  margin: 0 0 10px;
+  font: 700 26px/1.2 var(--tldr-sans);
+  letter-spacing: -0.02em;
+  color: var(--tldr-fg);
+}
+.tldrs-sec__head p {
+  margin: 0;
+  font-size: 15.5px;
+  color: var(--tldr-muted);
+}
+
+/* One binary: a row per subcommand, the directory's row for commands. */
+.tldrs-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tldrs-rows > li + li {
+  border-top: 1px solid var(--tldr-line);
+}
+.tldrs-cmd {
+  position: relative;
+  display: grid;
+  grid-template-columns: 176px 208px minmax(0, 1fr);
+  gap: 4px 24px;
+  align-items: baseline;
+  padding: 16px 12px;
+  border-radius: 8px;
+}
+.tldrs-cmd:hover {
+  background: var(--tldr-surface);
+}
+.tldrs .tldrs-cmd__name {
+  font: 600 17px var(--tldr-mono);
+  color: var(--tldr-fg);
+  text-decoration: none;
+}
+.tldrs-cmd__name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+}
+.tldrs .tldrs-cmd:hover .tldrs-cmd__name {
+  color: var(--tldr-ink);
+}
+.tldrs-cmd__where {
+  font-size: 14px;
+  color: var(--tldr-muted);
+}
+.tldrs-cmd__what {
+  margin: 0;
+  font-size: 15.5px;
+}
+@media (max-width: 720px) {
+  .tldrs-cmd {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Pages paths: the request set large, as the server's directory sets the address. */
+.tldrs-paths {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tldrs-paths th {
+  padding: 0 12px 10px;
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--tldr-muted);
+  border-bottom: 1px solid var(--tldr-line-2);
+}
+.tldrs-paths td {
+  padding: 14px 12px;
+  vertical-align: baseline;
+  border-bottom: 1px solid var(--tldr-line);
+}
+.tldrs-paths td:first-child {
+  font: 17px var(--tldr-mono);
+  color: var(--tldr-fg);
+  white-space: nowrap;
+}
+.tldrs-paths td:first-child span {
+  color: var(--tldr-faint);
+}
+.tldrs-paths td:last-child {
+  font-size: 15px;
+}
+@media (max-width: 720px) {
+  .tldrs-paths thead {
+    display: none;
+  }
+  .tldrs-paths tr {
+    display: block;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--tldr-line);
+  }
+  .tldrs-paths td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .tldrs-paths td:first-child {
+    font-size: 15px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    margin-bottom: 4px;
+  }
+}
+
+/* Where it sits: equal-height boxes, tops aligned, edges on the midline.
+   Solid = the chart installs it; dashed = yours to provide. */
+.tldrs-flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0 8px;
+}
+.tldrs-node {
+  min-width: 0;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--tldr-line-2);
+  border-radius: 10px;
+  background: var(--tldr-surface);
+}
+.tldrs-node--yours {
+  border-style: dashed;
+  background: transparent;
+}
+.tldrs-node--plain {
+  border-color: transparent;
+  background: transparent;
+}
+.tldrs-node b {
+  display: block;
+  font-size: 15px;
+  color: var(--tldr-fg);
+}
+.tldrs-node > code {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--tldr-muted);
+  overflow-wrap: anywhere;
+}
+.tldrs-node small {
+  display: block;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--tldr-line);
+  font-size: 12.5px;
+  color: var(--tldr-muted);
+}
+.tldrs-node small code {
+  font-size: 1em;
+  color: var(--tldr-body);
+}
+.tldrs-edge {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 120px;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--tldr-muted);
+  text-align: center;
+}
+.tldrs-edge svg {
+  color: var(--tldr-blue);
+}
+.tldrs-edge--back svg {
+  transform: rotate(180deg);
+}
+.tldrs-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 16px 0 0;
+  font-size: 13.5px;
+  color: var(--tldr-muted);
+}
+.tldrs-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  height: 11px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  border: 1px solid var(--tldr-line-2);
+  border-radius: 3px;
+  background: var(--tldr-surface);
+}
+.tldrs-legend span + span::before {
+  border-style: dashed;
+  background: transparent;
+}
+@media (max-width: 1080px) {
+  .tldrs-flow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .tldrs-edge {
+    flex-direction: row;
+    justify-content: center;
+    max-width: none;
+    padding: 4px 0;
+  }
+  .tldrs-edge svg {
+    transform: rotate(90deg);
+  }
+  .tldrs-edge--back svg {
+    transform: rotate(-90deg);
+  }
+}
+
+/* From bucket to published site: a real sequence, so numbered, in the
+   directory's letterform. Each step's parts share rows across the three
+   (subgrid), so the commands start at the same height whatever the
+   description's length. */
+.tldrs-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 32px;
+}
+.tldrs-step {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  align-content: start;
+  min-width: 0;
+}
+@media (max-width: 1080px) {
+  .tldrs-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tldrs-step {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 28px;
+  }
+}
+.tldrs-step__n {
+  margin-bottom: 14px;
+  font: 300 56px/0.9 var(--tldr-sans);
+  letter-spacing: -0.04em;
+  color: var(--tldr-blue);
+}
+.tldrs-step h3 {
+  margin: 0 0 6px;
+  font: 600 19px/1.3 var(--tldr-sans);
+  color: var(--tldr-fg);
+}
+.tldrs-step p {
+  margin: 0 0 14px;
+  font-size: 15px;
+}
+.tldrs-step .tldrs-install {
+  max-width: none;
+  margin: 0 0 10px;
+  font-size: 12.5px;
+}
+.tldrs-step > a {
+  justify-self: start;
+  align-self: start;
+  font-size: 14.5px;
+}
+
+/* What ships: fixed columns, so each identifier starts at the same x. */
+.tldrs-ships {
+  margin: 0;
+}
+.tldrs-ships > div {
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr) 272px;
+  gap: 4px 24px;
+  align-items: baseline;
+  padding: 14px 12px;
+  border-top: 1px solid var(--tldr-line);
+}
+.tldrs-ships > div:first-child {
+  border-top: 0;
+}
+.tldrs-ships dt {
+  font-weight: 600;
+  color: var(--tldr-fg);
+}
+.tldrs-ships dd {
+  margin: 0;
+  font-size: 15px;
+}
+.tldrs-ships dd + dd {
+  font: 13px var(--tldr-mono);
+  color: var(--tldr-muted);
+}
+.tldrs-ships dd + dd a {
+  color: inherit;
+}
+@media (max-width: 900px) {
+  .tldrs-ships > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pam-marquee__track,
-  .pam-dot,
-  .pam-blink {
+  .tldr-deploy,
+  .tldr-deploy__ptr {
     animation: none !important;
   }
 }
 
-/* ---- responsive ---- */
-@media (max-width: 860px) {
-  .pam-grid-3 {
-    grid-template-columns: 1fr;
-  }
-  .pam-grid-3 > * {
-    border-left: none;
-    border-top: 1px solid var(--bw-line);
-  }
-  .pam-grid-3 > :first-child {
-    border-top: none;
-  }
-  .pam-steps {
-    grid-template-columns: 1fr;
-  }
-  .pam-step + .pam-step {
-    border-left: none;
-    border-top: 1px solid var(--bw-line);
-  }
-}
-@media (max-width: 720px) {
-  .pam-panes {
-    grid-template-columns: 1fr;
-  }
-  .pam-pane + .pam-pane {
-    border-left: none;
-    border-top: 1px solid var(--bw-line);
-  }
-  .pam-stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .pam-stat:nth-child(3) {
-    border-left: none;
-  }
-  .pam-stat:nth-child(n + 3) {
-    border-top: 1px solid var(--bw-line);
-  }
-}
-@media (max-width: 600px) {
-  .pam-hero__inner,
-  .pam-shot,
-  .pam-stats-wrap,
-  .pam-section {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-}
-
 /* ============================================================
-   HOME PAGE chrome — drop the empty article that home.html leaves
+   HOME PAGE chrome: drop the empty article that home.html leaves
    behind (the landing lives in the `tabs` block above it).
-   `body:has(.pam-hero)` matches only the landing, so real doc pages
-   (404, …) keep their container.
+   `body:has(.tldrs-hero)` matches only the landing, so real doc pages
+   (404, ...) keep their container.
    ============================================================ */
-body:has(.pam-hero) .md-content {
+body:has(.tldrs-hero) .md-content {
   display: none;
 }
-body:has(.pam-hero) .md-main__inner {
+body:has(.tldrs-hero) .md-main__inner {
   margin-top: 0;
 }
-body:has(.pam-hero) .md-main {
-  background: var(--bw-bg);
+/* The landing has its own calls to action: no prev / next cards under it. */
+body:has(.tldrs-hero) .md-footer__inner {
+  display: none;
 }

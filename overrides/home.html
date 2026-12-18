@@ -3,410 +3,427 @@
  SPDX-License-Identifier: MIT
 -->
 
-{#- overrides/home.html — custom landing for the tldr docs, on the flux-containers landing's layout (hero, terminal
-showcase, marquee, connected feature grid, cards, steps) in the parent BitWise Media Group palette via the scheme-scoped
---bw-* tokens in docs/stylesheets/extra.css. Injected full-bleed between the header and the page body via the `tabs`
-block; the article `content` block is emptied, index.md sets `hide: [navigation, toc]`, and extra.css drops the empty
-.md-content on this page. Everything below is plain HTML: no section is generated from the nav. -#}
+{#- overrides/home.html: the landing for the tldr docs, in tldr's own theme (deep water, green only for the live
+deploy; the --tldr-* tokens in docs/stylesheets/extra.css). Injected full-bleed between the header and the page body
+via the `tabs` block; the article `content` block is emptied, index.md sets `hide: [navigation, toc]`, and extra.css
+drops the empty .md-content on this page. Everything below is plain HTML: no section is generated from the nav.
+
+It spends its boldness in one place: a live `tldr publish` against the same deploy ledger the server's History
+drawer shows (Publish uploads a deploy, then moves site.json to it; Fail an upload stops part-way and the pointer
+never moves). The rest is set as rows and rules, the way the server's directory is.
+
+Commands are pre-wrapped by hand: each "/"-ended piece is a nowrap span followed by <wbr />, and a flag is joined to
+its value with &nbsp;, so a command breaks only at a space or after a slash, never at a hyphen. -#}
 {% extends "main.html" %}
 {% block tabs %}
 {{ super() }}
-<div class="pam">
-    <!-- HERO -->
-    <header class="pam-hero">
-        <div class="pam-hero__grid"></div>
-        <div class="pam-hero__glow"></div>
-        <img class="pam-hero__mark" src="{{ 'assets/logo-mark.svg' | url }}" alt="" aria-hidden="true" />
-        <div class="pam-hero__inner">
-            <div class="pam-kicker"><span class="pam-dot"></span>// Private documentation hosting</div>
-            <h1 class="pam-title">Every docs site.<br /><em>One sign-in.</em></h1>
-            <p class="pam-lede">
-                <code>tldr</code> serves every project's documentation site from a GCS or S3 bucket, behind an
-                OIDC sign-in, with GitHub Pages paths and an index generated at <code>/</code>. Publishes are atomic,
-                old deploys are pruned, and one Helm chart installs the server and its cleanup job.
-            </p>
-            <div class="pam-term">
-                <div class="pam-term__bar">
-                    <span class="pam-dots"><i></i><i></i><i></i></span><span>zsh — tldr</span>
-                </div>
-                <div class="pam-copy">
-                    <span class="pam-p">$</span>
-                    <code>brew install --cask bitwise-media-group/tap/tldr</code>
+<div class="tldrs">
+    <div class="tldr-wrap">
+        <!-- HERO: the claim, then the live publish that proves it -->
+        <section class="tldrs-hero">
+            <div>
+                <h1>Private docs, served like GitHub Pages.</h1>
+                <p class="tldrs-lede">
+                    tldr serves every project’s docs site from a GCS or S3 bucket on your own cluster, behind an OIDC
+                    sign-in. Sites keep their GitHub Pages paths, an index of every site is generated at
+                    <code>/</code>, and a publish goes live all at once or not at all.
+                </p>
+                <div class="tldrs-install">
+                    <code><span class="p">$ </span><span class="tldr-nw">brew</span> <span class="tldr-nw">install</span> <span class="tldr-nw">--cask&nbsp;bitwise-media-group/</span><wbr /><span class="tldr-nw">tap/</span><wbr /><span class="tldr-nw">tldr</span></code>
                     <div class="md-code__nav">
-                        <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
-                            aria-label="Copy to clipboard"></button>
+                        <button class="md-code__button" type="button" data-md-type="copy" data-copy="brew install --cask bitwise-media-group/tap/tldr"
+                            title="Copy to clipboard" aria-label="Copy to clipboard"></button>
                     </div>
                 </div>
-                <div class="pam-copy">
-                    <span class="pam-p">$</span>
-                    <code>helm install tldr oci://ghcr.io/bitwise-media-group/tldr/charts/tldr -f values.yaml</code>
-                    <div class="md-code__nav">
-                        <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
-                            aria-label="Copy to clipboard"></button>
-                    </div>
-                </div>
-                <div class="pam-copy">
-                    <span class="pam-p">$</span>
-                    <code>tldr publish --bucket gs://my-docs --site my-repo --dir site</code>
-                    <div class="md-code__nav">
-                        <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
-                            aria-label="Copy to clipboard"></button>
-                    </div>
+                <div class="tldrs-cta">
+                    <a class="tldr-btn tldr-btn--primary" href="{{ 'getting-started/publish/' | url }}">Publish a site</a>
+                    <a class="tldr-btn" href="{{ 'concepts/serving/' | url }}">How serving works</a>
                 </div>
             </div>
-            <div class="pam-cta">
-                <a class="pam-btn pam-btn--primary" href="{{ 'getting-started/helm/' | url }}">
-                    Deploy with Helm
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M5 12h14" />
-                        <path d="m12 5 7 7-7 7" />
-                    </svg>
-                </a>
-                <a class="pam-btn pam-btn--secondary" href="{{ 'getting-started/install/' | url }}">Install the CLI</a>
-                <a class="pam-btn pam-btn--ghost" href="{{ config.repo_url }}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path
-                            d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 4 5 4 5 4c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 11c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
-                        <path d="M9 18c-4.51 2-5-2-7-2" />
-                    </svg>
-                    Browse the code
-                </a>
-            </div>
-        </div>
-    </header>
 
-    <!-- TERMINAL SHOWCASE -->
-    <section class="pam-shot">
-        <div class="pam-shot__frame">
-            <div class="pam-shot__bar">
-                <span class="pam-dots"><i></i><i></i><i></i></span>
-                <span class="pam-title-sm">tldr · make ci</span>
-                <span class="pam-live">● ci</span>
-            </div>
-            <div class="pam-panes">
-                <div class="pam-pane">
-                    <div class="pam-pane__head"><b>1</b><span>values.yaml</span></div>
-                    <div class="pam-pane__body pam-toml">
-                        <div><span class="k">bucket</span>: <span class="v">gs://my-docs</span></div>
-                        <div><span class="s">server</span>:</div>
-                        <div>&nbsp;&nbsp;<span class="k">externalURL</span>: <span class="v">https://docs.example.com</span></div>
-                        <div>&nbsp;&nbsp;<span class="k">allowedGroups</span>: [<span class="v">engineering</span>]</div>
-                        <div><span class="s">dexClient</span>:</div>
-                        <div>&nbsp;&nbsp;<span class="k">enabled</span>: <span class="v">true</span></div>
-                        <div><span class="s">httpRoute</span>:</div>
-                        <div>&nbsp;&nbsp;<span class="k">enabled</span>: <span class="v">true</span></div>
-                        <div class="pam-pane__sep"><span class="c"># then: https://docs.example.com/</span></div>
+            <figure class="tldrs-demo-wrap">
+                <div class="tldrs-demo" id="tldrs-demo">
+                    <div class="tldrs-demo__cmd">
+                        <code><span class="p">$ </span><span class="tldr-nw">tldr</span> <span class="tldr-nw">publish</span> <span class="tldr-nw">--bucket&nbsp;gs://</span><wbr /><span class="tldr-nw">my-docs</span> <span class="tldr-nw">--site&nbsp;my-repo</span> <span class="tldr-nw">--dir&nbsp;site</span></code>
+                        <div class="tldrs-demo__run">
+                            <button type="button" class="tldr-btn tldr-btn--primary" data-run="publish">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polygon points="6 3 20 12 6 21 6 3" />
+                                </svg>
+                                Publish
+                            </button>
+                            <button type="button" class="tldr-btn" data-run="fail">Fail an upload</button>
+                        </div>
                     </div>
-                </div>
-                <div class="pam-pane">
-                    <div class="pam-pane__head"><b>2</b><span>make ci</span></div>
-                    <div class="pam-pane__body">
-                        <div class="pam-dim">$ make ci <span class="pam-blink"></span></div>
-                        <div class="pam-run"><span class="t">go</span><span class="d">resolver · auth · publish · cleanup, -race</span><span class="ok">✓</span></div>
-                        <div class="pam-run"><span class="t">goos</span><span class="d">compile · linux · darwin · windows</span><span class="ok">✓</span></div>
-                        <div class="pam-run"><span class="t">chart</span><span class="d">helm lint --strict · every option rendered</span><span class="ok">✓</span></div>
-                        <div class="pam-run"><span class="t">scan</span><span class="d">kubescape · hadolint · grype</span><span class="ok">✓</span></div>
-                        <div class="pam-run"><span class="t">lint</span><span class="d">golangci-lint · govulncheck · zizmor</span><span class="ok">✓</span></div>
-                        <div class="pam-pane__sep pam-ok">→ merge, and the release is signed keylessly</div>
+                    <div class="tldrs-demo__body">
+                        <div class="tldrs-demo__where"><code>gs://my-docs/sites/my-repo/</code><span>Newest first</span></div>
+                        <ol class="tldr-ledger" id="tldrs-ledger"></ol>
                     </div>
+                    <p class="tldrs-demo__out" id="tldrs-out" aria-live="polite"><span class="g">published</span>
+                        my-repo deploy 20261215141500-1a2b3c4 (212 files, 4818327 bytes): /my-repo/</p>
                 </div>
-            </div>
-        </div>
-        <p class="pam-shot__cap">
-            One <b>values file</b> points the chart at a bucket and an OIDC client; the <b>tests</b> prove the server
-            and every chart combination before a release is cut.
-        </p>
-    </section>
+                <figcaption class="tldrs-demo__cap">
+                    Readers move from the old deploy to the new one in a single write, never a mix. A failed upload
+                    leaves the old deploy live.
+                </figcaption>
+            </figure>
+        </section>
 
-    <!-- MARQUEE -->
-    {#- What the chart can put on a cluster. Rendered twice so the translateX(-50%) scroll loops seamlessly; aria-hidden
-    because it is decorative and would otherwise be announced twice. -#}
-    {%- set pam_objects = [
-        "Deployment/tldr", "Service/tldr", "PodDisruptionBudget/tldr", "CronJob/tldr-cleanup",
-        "ServiceAccount/tldr", "ServiceAccount/tldr-cleanup", "HTTPRoute/tldr", "Ingress/tldr", "DexClient/tldr",
-        "HealthCheckPolicy/tldr", "CiliumNetworkPolicy/tldr-ingress",
-    ] %}
-    <div class="pam-marquee" aria-hidden="true">
-        <div class="pam-marquee__track">
-            {% for i in [1, 2] %}{% for o in pam_objects %}<span>{{ o }}</span>{% endfor %}{% endfor %}
-        </div>
+        <!-- ONE BINARY -->
+        <section class="tldrs-sec" aria-labelledby="tldrs-one">
+            <div class="tldrs-sec__head">
+                <h2 id="tldrs-one">One binary, a subcommand per job</h2>
+                <p>The same <code>tldr</code> publishes from CI, serves from the cluster and cleans up after both.</p>
+            </div>
+            <ul class="tldrs-rows">
+                <li class="tldrs-cmd">
+                    <a class="tldrs-cmd__name" href="{{ 'reference/cli/' | url }}#tldr-serve">tldr serve</a>
+                    <span class="tldrs-cmd__where">The cluster, as the chart’s Deployment</span>
+                    <p class="tldrs-cmd__what">Answers every request from the bucket, behind the sign-in.</p>
+                </li>
+                <li class="tldrs-cmd">
+                    <a class="tldrs-cmd__name" href="{{ 'reference/cli/' | url }}#tldr-publish">tldr publish</a>
+                    <span class="tldrs-cmd__where">CI, or a workstation</span>
+                    <p class="tldrs-cmd__what">Uploads a built site as a new deploy, then makes it live.</p>
+                </li>
+                <li class="tldrs-cmd">
+                    <a class="tldrs-cmd__name" href="{{ 'reference/cli/' | url }}#tldr-cleanup">tldr cleanup</a>
+                    <span class="tldrs-cmd__where">The cluster, as the chart’s CronJob</span>
+                    <p class="tldrs-cmd__what">Prunes superseded and abandoned deploys.</p>
+                </li>
+            </ul>
+        </section>
+
+        <!-- PAGES PATHS: the request set large, as the server's directory sets the address -->
+        <section class="tldrs-sec" aria-labelledby="tldrs-paths">
+            <div class="tldrs-sec__head">
+                <h2 id="tldrs-paths">Sites built for Pages serve unchanged</h2>
+                <p>A site built for <code>https://&lt;org&gt;.github.io/&lt;repo&gt;/</code> needs no changes: the same
+                    paths resolve the same way.</p>
+            </div>
+            <table class="tldrs-paths">
+                <thead>
+                    <tr><th scope="col">Request</th><th scope="col">Served</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><span>docs.example.com</span>/</td>
+                        <td>The index of every published site, generated from the bucket.</td></tr>
+                    <tr><td><span>docs.example.com</span>/my-repo</td>
+                        <td>301 to <code>/my-repo/</code>, with the query string kept.</td></tr>
+                    <tr><td><span>docs.example.com</span>/my-repo/guide/</td>
+                        <td><code>guide/index.html</code></td></tr>
+                    <tr><td><span>docs.example.com</span>/my-repo/guide</td>
+                        <td>The object <code>guide</code>; else a redirect to <code>guide/</code>; else
+                            <code>guide.html</code>.</td></tr>
+                    <tr><td><span>docs.example.com</span>/my-repo/no-such-page</td>
+                        <td>The site’s own <code>404.html</code>, with status 404.</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- WHERE IT SITS: solid = the chart installs it, dashed = yours -->
+        <section class="tldrs-sec tldrs-sec--stack" aria-labelledby="tldrs-where">
+            <div class="tldrs-sec__head">
+                <h2 id="tldrs-where">Where it sits</h2>
+                <p>The chart installs the two workloads. The bucket, the identities that reach it and the OIDC client
+                    are yours.</p>
+            </div>
+            <div>
+                <ol class="tldrs-flow">
+                    <li class="tldrs-node tldrs-node--yours"><b>CI</b><code>tldr publish</code>
+                        <small>Runs with its own cloud identity. Writes, never deletes.</small></li>
+                    <li class="tldrs-edge" aria-label="writes to"><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true"><path d="M1 6h30M26 1.5 31.5 6 26 10.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>deploy, then site.json</li>
+                    <li class="tldrs-node tldrs-node--yours"><b>Bucket</b><code>sites/&lt;site&gt;/…</code>
+                        <small>Pruned nightly by <code>tldr cleanup</code>, a CronJob.</small></li>
+                    <li class="tldrs-edge tldrs-edge--back" aria-label="read by"><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true"><path d="M1 6h30M26 1.5 31.5 6 26 10.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>reads</li>
+                    <li class="tldrs-node"><b>Server</b><code>tldr serve</code>
+                        <small>Two replicas. Signs readers in with your OIDC provider.</small></li>
+                    <li class="tldrs-edge tldrs-edge--back" aria-label="requested by"><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true"><path d="M1 6h30M26 1.5 31.5 6 26 10.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>docs.example.com</li>
+                    <li class="tldrs-node tldrs-node--plain"><b>Readers</b><code>server.allowedGroups</code>
+                        <small>Anyone in an allowed group, or every signed-in user.</small></li>
+                </ol>
+                <p class="tldrs-legend"><span>Installed by the chart</span><span>Yours to provide</span></p>
+            </div>
+        </section>
+
+        <!-- THREE STEPS: a real sequence, so numbered, in the directory's letterform -->
+        <section class="tldrs-sec" aria-labelledby="tldrs-start">
+            <div class="tldrs-sec__head">
+                <h2 id="tldrs-start">From bucket to published site</h2>
+                <p>Three steps, the first two once.</p>
+            </div>
+            <ol class="tldrs-steps">
+                <li class="tldrs-step">
+                    <span class="tldrs-step__n" aria-hidden="true">1</span>
+                    <h3>Install the CLI</h3>
+                    <p>Wherever sites are built: a workstation, or a CI runner from the release archives.</p>
+                    <div class="tldrs-install">
+                        <code><span class="p">$ </span><span class="tldr-nw">brew</span> <span class="tldr-nw">install</span> <span class="tldr-nw">--cask&nbsp;bitwise-media-group/</span><wbr /><span class="tldr-nw">tap/</span><wbr /><span class="tldr-nw">tldr</span></code>
+                        <div class="md-code__nav">
+                            <button class="md-code__button" type="button" data-md-type="copy" data-copy="brew install --cask bitwise-media-group/tap/tldr"
+                                title="Copy to clipboard" aria-label="Copy to clipboard"></button>
+                        </div>
+                    </div>
+                    <a href="{{ 'getting-started/install/' | url }}">Install the CLI</a>
+                </li>
+                <li class="tldrs-step">
+                    <span class="tldrs-step__n" aria-hidden="true">2</span>
+                    <h3>Deploy the chart</h3>
+                    <p>Point it at a bucket and an OIDC client. Two replicas of <code>tldr serve</code> come up behind
+                        your route, with the cleanup job beside them.</p>
+                    <div class="tldrs-install">
+                        <code><span class="p">$ </span><span class="tldr-nw">helm</span> <span class="tldr-nw">install</span> <span class="tldr-nw">tldr</span> <span class="tldr-nw">oci://</span><wbr /><span class="tldr-nw">ghcr.io/</span><wbr /><span class="tldr-nw">bitwise-media-group/</span><wbr /><span class="tldr-nw">tldr/</span><wbr /><span class="tldr-nw">charts/</span><wbr /><span class="tldr-nw">tldr</span> <span class="tldr-nw">-f&nbsp;values.yaml</span></code>
+                        <div class="md-code__nav">
+                            <button class="md-code__button" type="button" data-md-type="copy" data-copy="helm install tldr oci://ghcr.io/bitwise-media-group/tldr/charts/tldr -f values.yaml"
+                                title="Copy to clipboard" aria-label="Copy to clipboard"></button>
+                        </div>
+                    </div>
+                    <a href="{{ 'getting-started/helm/' | url }}">Deploy with Helm</a>
+                </li>
+                <li class="tldrs-step">
+                    <span class="tldrs-step__n" aria-hidden="true">3</span>
+                    <h3>Publish a site</h3>
+                    <p>CI builds the site and publishes it with its own identity. The index shows it within 30
+                        seconds.</p>
+                    <div class="tldrs-install">
+                        <code><span class="p">$ </span><span class="tldr-nw">tldr</span> <span class="tldr-nw">publish</span> <span class="tldr-nw">--bucket&nbsp;gs://</span><wbr /><span class="tldr-nw">my-docs</span> <span class="tldr-nw">--site&nbsp;my-repo</span> <span class="tldr-nw">--dir&nbsp;site</span></code>
+                        <div class="md-code__nav">
+                            <button class="md-code__button" type="button" data-md-type="copy" data-copy="tldr publish --bucket gs://my-docs --site my-repo --dir site"
+                                title="Copy to clipboard" aria-label="Copy to clipboard"></button>
+                        </div>
+                    </div>
+                    <a href="{{ 'getting-started/publish/' | url }}">Publish a site</a>
+                </li>
+            </ol>
+        </section>
+
+        <!-- WHAT SHIPS: the identifier is the thing you copy -->
+        <section class="tldrs-sec tldrs-sec--last" aria-labelledby="tldrs-ships">
+            <div class="tldrs-sec__head">
+                <h2 id="tldrs-ships">What ships</h2>
+                <p>Cut by release-please and published by GoReleaser. Every binary, image and chart is cosign-signed
+                    and provenance-attested.</p>
+            </div>
+            <dl class="tldrs-ships">
+                <div>
+                    <dt>The CLI</dt>
+                    <dd>Archives for linux, darwin and windows on amd64 and arm64, and a Homebrew cask.</dd>
+                    <dd>bitwise-media-group/tap/tldr</dd>
+                </div>
+                <div>
+                    <dt>The image</dt>
+                    <dd>Distroless, non-root and multi-arch. Releases and edge builds, both signed.</dd>
+                    <dd>ghcr.io/bitwise-media-group/tldr</dd>
+                </div>
+                <div>
+                    <dt>The chart</dt>
+                    <dd>The server, its route, the cleanup CronJob, and optional dex, GKE and Cilium extras.</dd>
+                    <dd>tldr/charts/tldr</dd>
+                </div>
+                <div>
+                    <dt>In production</dt>
+                    <dd>How BitWise Media Group runs it: Flux, this chart and per-cloud terraform for the bucket.</dd>
+                    <dd><a href="https://github.com/bitwise-media-group/technical-docs-app-manifests">technical-docs-app-manifests</a></dd>
+                </div>
+            </dl>
+        </section>
     </div>
-
-    <!-- STATS -->
-    <section class="pam-stats-wrap">
-        <div class="pam-stats">
-            <div class="pam-stat"><b>6</b><small>CLI platforms</small></div>
-            <div class="pam-stat"><b>2</b><small>buckets · GCS + S3</small></div>
-            <div class="pam-stat"><b>1</b><small>Helm chart</small></div>
-            <div class="pam-stat"><b class="pam-ink">1</b><small>sign-in for every site</small></div>
-        </div>
-    </section>
-
-    <!-- WHAT A CLUSTER GETS -->
-    <section class="pam-section">
-        <h2 class="pam-eyebrow">// GITHUB PAGES, BEHIND A SIGN-IN</h2>
-        <p class="pam-lead">Bring a bucket and an OIDC client. The server, its sign-in and its housekeeping are one
-            binary and one chart.</p>
-        <div class="pam-conn pam-grid-3">
-            <div class="pam-feat">
-                <div class="pam-glyph" style="background: var(--bw-orange)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="m7.5 4.27 9 5.15" />
-                        <path
-                            d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                        <path d="m3.3 7 8.7 5 8.7-5" />
-                        <path d="M12 22V12" />
-                    </svg>
-                </div>
-                <h3>Atomic publishes</h3>
-                <p>
-                    <code>tldr publish</code> uploads a whole deploy, then moves the site's pointer in one write:
-                    readers see the old site or the new one, never a mix.
-                </p>
-            </div>
-            <div class="pam-feat">
-                <div class="pam-glyph" style="background: var(--bw-orange-2)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                        <path d="M3 3v5h5" />
-                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-                        <path d="M16 16h5v5" />
-                    </svg>
-                </div>
-                <h3>Pruned automatically</h3>
-                <p>
-                    A CronJob keeps each site's live deploy and the newest few rollback targets, and never touches an
-                    upload still in flight.
-                </p>
-            </div>
-            <div class="pam-feat">
-                <div class="pam-glyph" style="background: var(--bw-amber)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M4 9h16" />
-                        <path d="M4 15h16" />
-                        <path d="M10 3 8 21" />
-                        <path d="m16 3-2 18" />
-                    </svg>
-                </div>
-                <h3>GitHub Pages paths</h3>
-                <p>
-                    <code>/&lt;site&gt;/a/b/</code>, the trailing-slash redirect, <code>.html</code> fallbacks and the
-                    site's own <code>404.html</code>: sites built for Pages serve unchanged.
-                </p>
-            </div>
-            <div class="pam-feat">
-                <div class="pam-glyph" style="background: var(--bw-green)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </svg>
-                </div>
-                <h3>Behind OIDC, fail closed</h3>
-                <p>
-                    The code flow with PKCE and a sealed, stateless session cookie, against dex or any provider. The
-                    only unauthenticated mode is a loopback listener.
-                </p>
-            </div>
-            <div class="pam-feat">
-                <div class="pam-glyph" style="background: var(--bw-orange)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="8" r="5" />
-                        <path d="M20 21a8 8 0 0 0-16 0" />
-                    </svg>
-                </div>
-                <h3>An index nobody edits</h3>
-                <p>
-                    <code>/</code> lists every published site from the bucket itself, with its title, description and
-                    last publish; <code>/_/sites.json</code> serves the same.
-                </p>
-            </div>
-            <div class="pam-feat">
-                <div class="pam-glyph" style="background: var(--bw-orange-2)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path
-                            d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-                        <path d="m9 12 2 2 4-4" />
-                    </svg>
-                </div>
-                <h3>Signed and verified</h3>
-                <p>
-                    Every binary, image and chart is cosign-signed keylessly and provenance-attested; the darwin
-                    binaries are notarized too.
-                </p>
-            </div>
-        </div>
-    </section>
-
-    <!-- WHAT SHIPS -->
-    <section class="pam-section">
-        <h2 class="pam-eyebrow">// WHAT SHIPS</h2>
-        <p class="pam-lead">One binary, cut by release-please and published by GoReleaser.</p>
-        <div class="pam-card-grid">
-            <a class="pam-card" href="{{ 'getting-started/install/' | url }}">
-                <span class="pam-card__name">cli</span>
-                <p>Archives for linux, darwin and windows on amd64 and arm64, and a Homebrew cask.</p>
-                <code>bitwise-media-group/tap/tldr</code>
-            </a>
-            <a class="pam-card" href="{{ 'concepts/releases/' | url }}">
-                <span class="pam-card__name">image</span>
-                <p>Distroless static, non-root, multi-arch. Releases and edge builds, both signed.</p>
-                <code>ghcr.io/bitwise-media-group/tldr</code>
-            </a>
-            <a class="pam-card" href="{{ 'getting-started/helm/' | url }}">
-                <span class="pam-card__name">chart</span>
-                <p>The server, its route, the cleanup CronJob, and optional dex, GKE and Cilium extras.</p>
-                <code>tldr/charts/tldr</code>
-            </a>
-            <a class="pam-card pam-card--common" href="https://github.com/bitwise-media-group/technical-docs-app-manifests">
-                <span class="pam-card__name">in production</span>
-                <p>How BitWise Media Group runs it: Flux, this chart, and per-cloud terraform for the bucket.</p>
-                <code>technical-docs-app-manifests</code>
-            </a>
-        </div>
-    </section>
-
-    <!-- THE TASKS -->
-    <section class="pam-section">
-        <h2 class="pam-eyebrow">// THIN TASKS OVER THE SHARED TOOLCHAIN</h2>
-        <p class="pam-lead--sm">Every verb is a mise task; <code>make</code> only forwards.</p>
-        <div class="pam-cmdcard">
-            <div class="pam-cmdcard__bar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                    stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="4 17 10 11 4 5" />
-                    <line x1="12" x2="20" y1="19" y2="19" />
-                </svg>
-                <span>make help</span>
-            </div>
-            <div class="pam-cmdcard__list">
-                <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make test</code><span class="cmt"># go test -race, then every chart render</span>
-                </div>
-                <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make test-chart</code><span class="cmt"># helm lint --strict + template each option</span>
-                </div>
-                <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make lint</code><span class="cmt"># license, go, containers, helm, shell, workflows, prose</span>
-                </div>
-                <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make snapshot</code><span class="cmt"># goreleaser: every archive + image, no publish</span>
-                </div>
-                <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make pr</code><span class="cmt"># tidy + fmt + lint + test + build + docs build</span>
-                </div>
-                <div class="pam-cmdrow">
-                    <code><span class="p">$</span> make serve</code><span class="cmt"># preview this site on localhost:8008</span>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- THREE STEPS -->
-    <section class="pam-section pam-section--last">
-        <h2 class="pam-eyebrow">// FROM BUCKET TO PUBLISHED SITE</h2>
-        <div class="pam-conn pam-steps">
-            <div class="pam-step">
-                <div class="pam-step__body">
-                    <div class="pam-step__num">01</div>
-                    <h3>Install</h3>
-                    <p>Put the <code>tldr</code> CLI wherever sites are built: a workstation, or a CI runner from the
-                        release archives.</p>
-                    <a class="pam-step__alt" href="{{ 'getting-started/install/' | url }}">Install the CLI
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M5 12h14" />
-                            <path d="m12 5 7 7-7 7" />
-                        </svg>
-                    </a>
-                </div>
-                <div class="pam-cmd">
-                    <span class="pam-p">$</span>
-                    <code>brew install --cask bitwise-media-group/tap/tldr</code>
-                    <div class="md-code__nav">
-                        <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
-                            aria-label="Copy to clipboard"></button>
-                    </div>
-                </div>
-            </div>
-            <div class="pam-step">
-                <div class="pam-step__body">
-                    <div class="pam-step__num">02</div>
-                    <h3>Deploy</h3>
-                    <p>Point the chart at a bucket and an OIDC client. Two replicas of <code>tldr serve</code> come up
-                        behind your route, with the cleanup job beside them.</p>
-                    <a class="pam-step__alt" href="{{ 'getting-started/helm/' | url }}">Deploy with Helm
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M5 12h14" />
-                            <path d="m12 5 7 7-7 7" />
-                        </svg>
-                    </a>
-                </div>
-                <div class="pam-cmd">
-                    <span class="pam-p">$</span>
-                    <code>helm install tldr oci://ghcr.io/bitwise-media-group/tldr/charts/tldr</code>
-                    <div class="md-code__nav">
-                        <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
-                            aria-label="Copy to clipboard"></button>
-                    </div>
-                </div>
-            </div>
-            <div class="pam-step">
-                <div class="pam-step__body">
-                    <div class="pam-step__num">03</div>
-                    <h3>Publish</h3>
-                    <p>CI builds a site and runs <code>tldr publish</code> with its own identity; the index shows it
-                        within thirty seconds.</p>
-                    <a class="pam-step__alt" href="{{ 'getting-started/publish/' | url }}">Publish a site
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M5 12h14" />
-                            <path d="m12 5 7 7-7 7" />
-                        </svg>
-                    </a>
-                </div>
-                <div class="pam-cmd">
-                    <span class="pam-p">$</span>
-                    <code>tldr publish --bucket gs://my-docs --site my-repo</code>
-                    <div class="md-code__nav">
-                        <button class="md-code__button" type="button" data-md-type="copy" title="Copy to clipboard"
-                            aria-label="Copy to clipboard"></button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
 </div>
 <script>
-    // Wire the landing-page copy buttons. Delegated on document so it survives instant navigation; scoped to
-    // .pam-copy / .pam-cmd so it never touches zensical's own code-block copy buttons. Strips the leading "$ " prompt,
-    // then reuses zensical's own snackbar element so the feedback matches the native code-block copy button exactly.
+    // Copy buttons on the landing's command rows. Delegated on document so it survives instant navigation; scoped to
+    // .tldrs-install so it never touches zensical's own code-block copy buttons. Copies the command as written (the
+    // button's data-copy, without the "$ " prompt or the wrap hints), then reuses zensical's own snackbar so the
+    // feedback matches the native code-block copy button exactly.
     document.addEventListener("click", function (e) {
-        var btn = e.target.closest(".pam-copy .md-code__button, .pam-cmd .md-code__button");
+        var btn = e.target.closest(".tldrs-install .md-code__button");
         if (!btn) return;
-        var row = btn.closest(".pam-copy, .pam-cmd");
-        var code = row && row.querySelector("code");
-        if (!code) return;
-        navigator.clipboard.writeText(code.textContent.replace(/^\s*\$\s+/, "")).then(function () {
+        navigator.clipboard.writeText(btn.getAttribute("data-copy")).then(function () {
             btn.focus();
             var dialog = document.querySelector("[data-md-component=dialog]");
             if (!dialog) return;
             (dialog.querySelector(".md-dialog__inner") || dialog).textContent = "Copied to clipboard";
             dialog.classList.add("md-dialog--active");
-            window.clearTimeout(dialog.pamResetTimer);
-            dialog.pamResetTimer = window.setTimeout(function () {
+            window.clearTimeout(dialog.tldrResetTimer);
+            dialog.tldrResetTimer = window.setTimeout(function () {
                 dialog.classList.remove("md-dialog--active");
             }, 2000);
         });
     });
+
+    // The live publish. One site's deploys, newest first, as the tldr server's History drawer shows them. Publish
+    // uploads a new deploy, then moves site.json to it in one write; "Fail an upload" stops part-way and the pointer
+    // never moves. Cleanup keeps the live deploy and the newest 3 others (--keep). Plain DOM, no framework; with
+    // instant navigation the landing is swapped in without a page load, so it initialises on every document$ emit.
+    (function () {
+        function init() {
+            var root = document.getElementById("tldrs-demo");
+            if (!root || root.dataset.ready) return;
+            root.dataset.ready = "1";
+            var ledger = document.getElementById("tldrs-ledger");
+            var out = document.getElementById("tldrs-out");
+            var buttons = root.querySelectorAll("[data-run]");
+            var FILES = 212, HOUR = 3600e3, KEEP = 3;
+            var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            var STATE = {
+                live: "Live. site.json points here.",
+                kept: "Kept for rollback.",
+                gone: "Deleted by the next cleanup, at 03:17 UTC.",
+            };
+            var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+            function hash(s) {
+                var h = 2166136261;
+                for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+                return h >>> 0;
+            }
+            function sha(seed) { return (seed >>> 0).toString(16).padStart(8, "0").slice(0, 7); }
+            function pad(n) { return String(n).padStart(2, "0"); }
+            function when(t) {
+                var d = new Date(t);
+                return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear() + ", " +
+                    pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + " UTC";
+            }
+            function id(r) { return new Date(r.t).toISOString().replace(/[-:T]/g, "").slice(0, 14) + "-" + r.sha; }
+
+            var base = Date.UTC(2026, 11, 15, 14, 15, 0); // 20261215141500-1a2b3c4, the docs' own example
+            var rows = [{ t: base, sha: "1a2b3c4", state: "live" }];
+            var t = base;
+            [26, 51, 9, 74].forEach(function (h, i) {
+                t -= h * HOUR;
+                rows.push({ t: t, sha: sha(hash("my-repo" + i)), state: i < KEEP ? "kept" : "gone" });
+            });
+            var runs = 0;
+
+            // After the pointer moves: the live deploy and the newest KEEP others are kept; older ones go at the
+            // next cleanup. Show one of those, and the latest failed upload.
+            function settle() {
+                var kept = 0, gone = 0, partial = 0;
+                rows = rows.filter(function (r) {
+                    if (r.state === "live" || r.state === "uploading") return true;
+                    if (r.state === "partial") return ++partial <= 1;
+                    kept += 1;
+                    if (kept <= KEEP) { r.state = "kept"; return true; }
+                    r.state = "gone";
+                    return ++gone <= 1;
+                });
+            }
+
+            function stateText(r) {
+                if (r.state === "uploading") {
+                    return r.written ? "Uploaded. Writing site.json." :
+                        "Uploading, " + r.done + " of " + FILES + " files. Not served yet.";
+                }
+                if (r.state === "partial") {
+                    return "Upload stopped at " + r.done + " of " + FILES +
+                        " files. Never served; deleted 7 days after the upload.";
+                }
+                return STATE[r.state];
+            }
+
+            function el(tag, cls, text) {
+                var n = document.createElement(tag);
+                if (cls) n.className = cls;
+                if (text != null) n.textContent = text;
+                return n;
+            }
+
+            function render() {
+                ledger.textContent = "";
+                rows.forEach(function (r) {
+                    var li = el("li", "tldr-deploy tldr-deploy--" + r.state);
+                    if (r.isNew) li.setAttribute("data-new", "true");
+                    var ptr = el("span", "tldr-deploy__ptr");
+                    ptr.setAttribute("aria-hidden", "true");
+                    if (r.state === "live") {
+                        ptr.innerHTML = 'site.json<svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 1 8 5 1 9Z" fill="currentColor"/></svg>';
+                        if (r.moved) ptr.setAttribute("data-moved", "true");
+                    }
+                    li.appendChild(ptr);
+                    li.appendChild(el("span", "tldr-deploy__when", when(r.t)));
+                    li.appendChild(el("span", "tldr-deploy__id", id(r)));
+                    if (r.state === "uploading") {
+                        var bar = el("span", "tldrs-bar");
+                        bar.setAttribute("aria-hidden", "true");
+                        var fill = el("i");
+                        fill.style.width = (r.done / FILES) * 100 + "%";
+                        bar.appendChild(fill);
+                        li.appendChild(bar);
+                    }
+                    li.appendChild(el("span", "tldr-deploy__state", stateText(r)));
+                    ledger.appendChild(li);
+                });
+            }
+
+            function say(kind, text) {
+                out.textContent = "";
+                if (kind) {
+                    out.appendChild(el("span", kind === "ok" ? "g" : "r", kind === "ok" ? "published" : "Error:"));
+                    out.appendChild(document.createTextNode(" "));
+                }
+                out.appendChild(document.createTextNode(text));
+            }
+
+            function busy(on) { buttons.forEach(function (b) { b.disabled = on; }); }
+
+            function run(fail) {
+                runs += 1;
+                var n = runs;
+                var newest = Math.max.apply(null, rows.map(function (r) { return r.t; }));
+                var row = {
+                    t: newest + (40 + ((n * 37) % 180)) * 60e3, sha: sha(hash("publish" + n)),
+                    state: "uploading", done: 0, isNew: true,
+                };
+                var stopAt = fail ? 131 : FILES;
+                rows.forEach(function (r) { r.isNew = false; r.moved = false; });
+                rows.unshift(row);
+                busy(true);
+                say(null, "uploading to sites/my-repo/deploys/" + id(row) + "/");
+                render();
+
+                function finish() {
+                    if (fail) {
+                        row.state = "partial";
+                        settle();
+                        render();
+                        say("err", "upload sites/my-repo/deploys/" + id(row) +
+                            "/search/search_index.json: context deadline exceeded");
+                        busy(false);
+                        return;
+                    }
+                    row.written = true;
+                    render();
+                    say(null, "all " + FILES + " files uploaded; writing sites/my-repo/site.json");
+                    window.setTimeout(function () {
+                        rows.forEach(function (r) { if (r.state === "live") r.state = "kept"; });
+                        row.state = "live";
+                        row.moved = true;
+                        settle();
+                        render();
+                        say("ok", "my-repo deploy " + id(row) + " (" + FILES + " files, " +
+                            (4818327 + ((n * 7919) % 40000)) + " bytes): /my-repo/");
+                        busy(false);
+                    }, reduce ? 0 : 420);
+                }
+
+                if (reduce) { row.done = stopAt; finish(); return; }
+                var timer = window.setInterval(function () {
+                    row.done = Math.min(row.done + 6, stopAt);
+                    row.isNew = false;
+                    render();
+                    if (row.done >= stopAt) { window.clearInterval(timer); finish(); }
+                }, 32);
+            }
+
+            buttons.forEach(function (b) {
+                b.addEventListener("click", function () { run(b.getAttribute("data-run") === "fail"); });
+            });
+            render();
+        }
+        if (window.document$ && window.document$.subscribe) window.document$.subscribe(init);
+        else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+        else init();
+    })();
 </script>
 {% endblock %}
 {% block content %}{% endblock %}

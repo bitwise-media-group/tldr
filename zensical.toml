@@ -1,12 +1,14 @@
 # Copyright 2026 BitWise Media Group Ltd
 # SPDX-License-Identifier: MIT
 
-# tldr documentation — Zensical configuration
+# tldr documentation: Zensical configuration
 # https://zensical.org/docs/setup/basics/
 #
-# Same shape and look as the flux-containers site (the parent BitWise Media
-# Group palette, terracotta on cream, see docs/stylesheets/extra.css). The
-# landing page is overrides/home.html.
+# In tldr's own theme, the same as the server's pages: deep blue water for
+# structure, one green that only ever means a live deploy (the --tldr-*
+# tokens in docs/stylesheets/extra.css). The landing page is
+# overrides/home.html; the header and drawer lockup is
+# overrides/partials/tldr-lockup.html.
 
 [project]
 site_name = "tldr"

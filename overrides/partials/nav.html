@@ -3,9 +3,8 @@
  SPDX-License-Identifier: MIT
 -->
 
-{#- overrides/partials/nav.html — primary drawer nav. Drops the stock logo from the drawer title and renders the same
-logo-mark + "tldr" lockup as the header (overrides/partials/header.html). Styling lives in
-docs/stylesheets/extra.css (.pam-headmark). -#}
+{#- overrides/partials/nav.html: the primary drawer nav. Drops the stock logo from the drawer title for the same
+tldr lockup as the header (partials/tldr-lockup.html). Styling lives in docs/stylesheets/extra.css (.tldr-brand). -#}
 {% import "partials/nav-item.html" as item with context %}
 {% set class = "md-nav md-nav--primary" %}
 {% if "navigation.tabs" in features %}
@@ -16,18 +15,7 @@ docs/stylesheets/extra.css (.pam-headmark). -#}
 {% endif %}
 <nav class="{{ class }}" aria-label="{{ lang.t('nav') }}" data-md-level="0">
     <label class="md-nav__title" for="__drawer">
-        <a
-            href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}"
-            title="{{ config.site_name | e }}"
-            class="pam-headmark"
-            aria-label="{{ config.site_name }}"
-        >
-            <img src="{{ 'assets/logo-mark.svg' | url }}" alt="" />
-            <span class="pam-headmark__text">
-                <span class="pam-headmark__name">tldr</span>
-                <span class="pam-headmark__sub">BITWISE MEDIA GROUP</span>
-            </span>
-        </a>
+        {% include "partials/tldr-lockup.html" %}
     </label>
     {% if config.repo_url %}
     <div class="md-nav__source">{% include "partials/source.html" %}</div>

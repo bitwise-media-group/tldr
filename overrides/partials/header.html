@@ -3,10 +3,10 @@
  SPDX-License-Identifier: MIT
 -->
 
-{#- overrides/partials/header.html — tldr header. Drops the stock logo and renders the parent-brand
-lockup: the terracotta BitWise logo mark beside a stacked "tldr / BITWISE MEDIA GROUP" wordmark, linking
-home (removing the logo removes the header's only home affordance). Styling lives in docs/stylesheets/extra.css
-(.pam-headmark). -#}
+{#- overrides/partials/header.html: the tldr header. Drops the stock logo for the tldr lockup
+(partials/tldr-lockup.html: the mark, "tldr" and a muted "docs", linking home), then the nav's sections as plain
+links to each section's first page, the way the tldr server's own header reads. Search, the palette toggle and the
+source link are Material's. Styling lives in docs/stylesheets/extra.css (.tldr-brand, .tldr-sections). -#}
 {% set class = "md-header" %}
 {% if "navigation.tabs.sticky" in features %}
   {% set class = class ~ " md-header--shadow md-header--lifted" %}
@@ -22,23 +22,15 @@ home (removing the logo removes the header's only home affordance). Styling live
         <div class="md-header__title" data-md-component="header-title">
             <div class="md-header__ellipsis">
                 <div class="md-header__topic">
-                    <span class="md-ellipsis">
-                        <a
-                            href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}"
-                            title="{{ config.site_name | e }}"
-                            class="pam-headmark"
-                            aria-label="{{ config.site_name }}"
-                        >
-                            <img src="{{ 'assets/logo-mark.svg' | url }}" alt="" />
-                            <span class="pam-headmark__text">
-                                <span class="pam-headmark__name">tldr</span>
-                                <span class="pam-headmark__sub">BITWISE MEDIA GROUP</span>
-                            </span>
-                        </a>
-                    </span>
+                    <span class="md-ellipsis">{% include "partials/tldr-lockup.html" %}</span>
                 </div>
             </div>
         </div>
+        <nav class="tldr-sections" aria-label="Sections">
+            {%- for item in nav.items if item.children %}
+            <a href="{{ item.children[0].url | url }}"{% if item.active %} aria-current="true"{% endif %}>{{ item.title }}</a>
+            {%- endfor %}
+        </nav>
         {% if config.theme.palette %}
           {% if not config.theme.palette is mapping %}
             {% include "partials/palette.html" %}

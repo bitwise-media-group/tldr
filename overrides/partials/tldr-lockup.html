@@ -1,0 +1,19 @@
+<!--
+ Copyright 2026 BitWise Media Group Ltd
+ SPDX-License-Identifier: MIT
+-->
+
+{#- overrides/partials/tldr-lockup.html: the tldr lockup, linking home. The mark is inline so its bars take the
+scheme's --tldr-green / --tldr-blue (docs/assets/logo-mark.svg, an <img>, is the favicon): three deploys stacked,
+the pointer on the live one. Included by partials/header.html and partials/nav.html. -#}
+<a href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}" title="{{ config.site_name | e }}"
+    class="tldr-brand" aria-label="{{ config.site_name }} docs home">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+        <path d="M3 5.5 9.5 8.5 3 11.5Z" fill="var(--tldr-green)" />
+        <rect x="12" y="6" width="17" height="5" rx="1.6" fill="var(--tldr-green)" />
+        <rect x="12" y="13.5" width="17" height="5" rx="1.6" fill="var(--tldr-blue)" opacity="0.75" />
+        <rect x="12" y="21" width="17" height="5" rx="1.6" fill="var(--tldr-blue)" opacity="0.4" />
+    </svg>
+    <span class="tldr-brand__word">tldr</span>
+    <span class="tldr-brand__site">docs</span>
+</a>
