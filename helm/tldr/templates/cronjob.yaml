@@ -54,6 +54,10 @@ spec:
                 {{- range .Values.cleanup.extraArgs }}
                 - {{ . | quote }}
                 {{- end }}
+              {{- with include "tldr.env" (dict "root" $ "component" "cleanup") | trim }}
+              env:
+                {{- . | nindent 16 }}
+              {{- end }}
               resources:
                 {{- toYaml .Values.cleanup.resources | nindent 16 }}
               securityContext:

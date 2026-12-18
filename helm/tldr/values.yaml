@@ -50,6 +50,9 @@ server:
   logLevel: info
   # Appended to `tldr serve` (e.g. --pointer-ttl=1m, --session-ttl=8h).
   extraArgs: []
+  # Extra env for the server container, after the telemetry env (so it wins
+  # on a clash): any OTEL_* variable, for instance.
+  env: []
   serviceAccount:
     create: true
     # Defaults to <fullname>. The cloud identity binding (GKE workload
@@ -87,6 +90,8 @@ cleanup:
   logLevel: info
   # Appended to `tldr cleanup` (e.g. --min-age=2h, --dry-run).
   extraArgs: []
+  # Extra env for the cleanup container, after the telemetry env.
+  env: []
   serviceAccount:
     create: true
     # Defaults to <fullname>-cleanup.
@@ -105,6 +110,30 @@ cleanup:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+# OpenTelemetry traces, metrics and logs for both workloads. tldr reads the
+# standard OTEL_* environment; these values write it. Off by default: with no
+# endpoint and no Prometheus, logs go to stderr only.
+telemetry:
+  # The OTLP collector, e.g. http://otel-collector.observability:4318
+  # (http/protobuf) or :4317 (grpc). Empty exports nothing over OTLP.
+  otlpEndpoint: ""
+  otlpProtocol: http/protobuf
+  # Which signals go to the collector.
+  traces: true
+  metrics: true
+  logs: true
+  # The share of traces kept when the caller didn't decide (parent-based).
+  sampleRatio: 1
+  # Added to OTEL_RESOURCE_ATTRIBUTES beside k8s.pod.name,
+  # k8s.namespace.name and k8s.node.name, e.g. deployment.environment.name.
+  resourceAttributes: {}
+  # Serve the server's metrics for Prometheus to scrape on this port (named
+  # "metrics") instead of pushing them over OTLP. Traces and logs still use
+  # otlpEndpoint. The cleanup job, which exits, keeps OTLP.
+  prometheus:
+    enabled: false
+    port: 9464
 
 # Gateway API route to the Service. hostnames defaults to externalURL's host.
 httpRoute:

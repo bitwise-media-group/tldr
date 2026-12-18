@@ -61,3 +61,69 @@ app.kubernetes.io/version: {{ .root.Chart.AppVersion | quote }}
 {{- $u := urlParse (required "server.externalURL is required" .Values.server.externalURL) -}}
 {{- $u.hostname -}}
 {{- end -}}
+
+{{/*
+The container env: OpenTelemetry from .Values.telemetry (the standard OTEL_*
+variables tldr reads), then the component's own env, which wins on a clash.
+Call with (dict "root" $ "component" "server"|"cleanup").
+*/}}
+{{- define "tldr.env" -}}
+{{- $t := .root.Values.telemetry -}}
+{{- $component := .component -}}
+{{- $prom := and $t.prometheus.enabled (eq $component "server") -}}
+{{- if or $t.otlpEndpoint $prom }}
+- name: OTEL_SERVICE_NAME
+  value: {{ if eq $component "server" }}{{ include "tldr.fullname" .root }}{{ else }}{{ include "tldr.fullname" .root }}-{{ $component }}{{ end }}
+- name: POD_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.name
+- name: POD_NAMESPACE
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.namespace
+- name: NODE_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: spec.nodeName
+{{- $attrs := list "k8s.pod.name=$(POD_NAME)" "k8s.namespace.name=$(POD_NAMESPACE)" "k8s.node.name=$(NODE_NAME)" }}
+{{- range $k, $v := $t.resourceAttributes }}
+{{- $attrs = append $attrs (printf "%s=%s" $k $v) }}
+{{- end }}
+- name: OTEL_RESOURCE_ATTRIBUTES
+  value: {{ join "," $attrs | quote }}
+{{- end }}
+{{- if $t.otlpEndpoint }}
+- name: OTEL_EXPORTER_OTLP_ENDPOINT
+  value: {{ $t.otlpEndpoint | quote }}
+- name: OTEL_EXPORTER_OTLP_PROTOCOL
+  value: {{ $t.otlpProtocol | quote }}
+- name: OTEL_TRACES_SAMPLER
+  value: parentbased_traceidratio
+- name: OTEL_TRACES_SAMPLER_ARG
+  value: {{ $t.sampleRatio | quote }}
+{{- if not $t.traces }}
+- name: OTEL_TRACES_EXPORTER
+  value: none
+{{- end }}
+{{- if not $t.logs }}
+- name: OTEL_LOGS_EXPORTER
+  value: none
+{{- end }}
+{{- if and (not $t.metrics) (not $prom) }}
+- name: OTEL_METRICS_EXPORTER
+  value: none
+{{- end }}
+{{- end }}
+{{- if $prom }}
+- name: OTEL_METRICS_EXPORTER
+  value: prometheus
+- name: OTEL_EXPORTER_PROMETHEUS_HOST
+  value: "0.0.0.0"
+- name: OTEL_EXPORTER_PROMETHEUS_PORT
+  value: {{ $t.prometheus.port | quote }}
+{{- end }}
+{{- with (index .root.Values $component).env }}
+{{ toYaml . }}
+{{- end }}
+{{- end -}}

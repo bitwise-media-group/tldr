@@ -59,10 +59,19 @@ spec:
             {{- range .Values.server.extraArgs }}
             - {{ . | quote }}
             {{- end }}
+          {{- with include "tldr.env" (dict "root" $ "component" "server") | trim }}
+          env:
+            {{- . | nindent 12 }}
+          {{- end }}
           ports:
             - name: http
               containerPort: 8080
               protocol: TCP
+            {{- if .Values.telemetry.prometheus.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.telemetry.prometheus.port }}
+              protocol: TCP
+            {{- end }}
           readinessProbe:
             httpGet:
               path: /_/readyz
