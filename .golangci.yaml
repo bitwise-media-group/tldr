@@ -15,6 +15,7 @@ linters:
         - nakedret
         - prealloc
         - revive
+        - sloglint
         - staticcheck
         - unconvert
         - unparam
@@ -34,6 +35,11 @@ linters:
                 - name: file-header
                   arguments:
                       - "SPDX-License-Identifier: MIT"
+        # Log attributes are typed slog.Attr values (slog.String, slog.Any,
+        # ...), never loose key-value pairs: a mismatched pair is a compile
+        # error rather than a !BADKEY in production logs.
+        sloglint:
+            attr-only: true
         staticcheck:
             checks:
                 - all

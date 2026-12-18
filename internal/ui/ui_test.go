@@ -48,8 +48,8 @@ func TestRenderIndex(t *testing.T) {
 	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
 	w := httptest.NewRecorder()
 	RenderIndex(w, httptest.NewRequest(http.MethodGet, "/", nil), Index{
-		Chrome: Chrome{Host: "docs.example.com", SignedIn: true, Email: "a@example.com", Bucket: "gs://b"},
-		Now:    now,
+		Host: "docs.example.com", SignedIn: true, Email: "a@example.com", Bucket: "gs://b",
+		Now: now,
 		Sites: []Site{
 			{
 				Name: "auto-dj", Title: "auto-dj", Path: "/auto-dj/", Deploy: "20261215090000-1a2b3c4",
