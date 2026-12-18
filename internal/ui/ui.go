@@ -144,10 +144,13 @@ func RenderNotice(w http.ResponseWriter, r *http.Request, n Notice) {
 	if cc == "" {
 		cc = "no-store"
 	}
-	write(w, r, "notice.html.tmpl", n.Status, cc, noticePage{head: newHead(n.Title), Notice: n})
+	write(w, r, "notice.html.tmpl", n.Status, cc, false, noticePage{head: newHead(n.Title), Notice: n})
 }
 
-func write(w http.ResponseWriter, r *http.Request, name string, status int, cacheControl string, data any) {
+// write renders a page; compress sends it gzipped to clients that accept
+// that.
+func write(w http.ResponseWriter, r *http.Request, name string, status int, cacheControl string, compress bool,
+	data any) {
 	var buf bytes.Buffer
 	if err := pageTmpl.ExecuteTemplate(&buf, name, data); err != nil {
 		http.Error(w, "template error", http.StatusInternalServerError)
@@ -156,9 +159,19 @@ func write(w http.ResponseWriter, r *http.Request, name string, status int, cach
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", cacheControl)
-	h.Set("Content-Length", strconv.Itoa(buf.Len()))
+	body := buf.Bytes()
+	if compress && negotiate(w, r) {
+		if r.Method == http.MethodHead {
+			// The length is the compressed one, unknown without
+			// compressing; a HEAD may leave it out.
+			w.WriteHeader(status)
+			return
+		}
+		body = gzipped(body)
+	}
+	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
-		_, _ = w.Write(buf.Bytes())
+		_, _ = w.Write(body)
 	}
 }

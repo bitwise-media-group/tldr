@@ -25,7 +25,7 @@ func serveCmd() *cobra.Command {
 		listen, bucketURL, externalURL, oidcDir, allowedGroups string
 		pointerTTL, sessionTTL                                 time.Duration
 		insecureNoAuth                                         bool
-		cleanupKeep                                            int
+		cleanupKeep, gzipCacheMiB                              int
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -37,6 +37,10 @@ clientSecret) is read from the files of the Secret mounted at --oidc-dir
 <--external-url>/_/auth/callback.
 
 /_/healthz and /_/readyz (the bucket is reachable) are unauthenticated.
+
+Browsers that accept gzip get the index and the sites' text files (HTML, CSS,
+JavaScript, JSON, XML, SVG) gzipped. Each file is compressed once per
+replica and kept in --gzip-cache MiB of memory.
 
 Every request is traced and measured (http.server.*) once an OTLP endpoint
 or exporter is configured: see tldr --help.`,
@@ -77,7 +81,7 @@ or exporter is configured: see tldr --help.`,
 				Addr: listen,
 				Handler: server.New(server.Options{
 					Bucket: bucket, BucketURL: bucketURL, CleanupKeep: cleanupKeep,
-					Auth: authn, PointerTTL: pointerTTL, Logger: log,
+					Auth: authn, PointerTTL: pointerTTL, GzipCache: int64(gzipCacheMiB) << 20, Logger: log,
 				}).Handler(),
 				ReadHeaderTimeout: 10 * time.Second,
 				IdleTimeout:       120 * time.Second,
@@ -108,6 +112,9 @@ or exporter is configured: see tldr --help.`,
 	f.StringVar(&allowedGroups, "allowed-groups", "",
 		"comma-separated groups allowed to sign in; empty allows every signed-in user")
 	f.DurationVar(&pointerTTL, "pointer-ttl", 30*time.Second, "how long site.json and the index are cached")
+	f.IntVar(&gzipCacheMiB, "gzip-cache", 32,
+		"MiB of memory for site files kept gzipped, compressed once and served to browsers that accept gzip; "+
+			"0 serves them as stored")
 	f.DurationVar(&sessionTTL, "session-ttl", time.Hour, "how long a sign-in lasts")
 	f.IntVar(&cleanupKeep, "cleanup-keep", 3,
 		"the --keep tldr cleanup runs with, so the index's deploy history can say what it deletes; "+

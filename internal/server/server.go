@@ -26,6 +26,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -60,7 +61,10 @@ type Options struct {
 	CleanupKeep int
 	// PointerTTL is how long site.json and the index are cached.
 	PointerTTL time.Duration
-	Logger     *slog.Logger
+	// GzipCache is the memory, in bytes, for site files kept gzipped;
+	// 0 serves them as stored.
+	GzipCache int64
+	Logger    *slog.Logger
 	// Now is the clock (tests).
 	Now func() time.Time
 }
@@ -71,6 +75,7 @@ type Server struct {
 	bucketName string
 	keep       int
 	cache      *metaCache
+	gzip       *gzipCache
 	log        *slog.Logger
 	pages      http.Handler
 	auth       *auth.Authenticator
@@ -88,11 +93,13 @@ func New(o Options) *Server {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
+	m := newMetrics()
 	s := &Server{
 		bucket:     o.Bucket,
 		bucketName: bucketName(o.BucketURL),
 		keep:       o.CleanupKeep,
-		cache:      newMetaCache(o.Bucket, o.PointerTTL, o.Now, newMetrics()),
+		cache:      newMetaCache(o.Bucket, o.PointerTTL, o.Now, m),
+		gzip:       newGzipCache(o.Bucket, o.GzipCache, m),
 		log:        o.Logger,
 		auth:       o.Auth,
 		now:        o.Now,
@@ -289,14 +296,29 @@ func (s *Server) serveObject(w http.ResponseWriter, r *http.Request, key string,
 	h.Set("Content-Type", ct)
 	h.Set("Cache-Control", content.CacheControl(key, ct))
 	etag := quoteETag(attrs.ETag)
+	gz := s.gzip.eligible(ct, attrs)
+	if gz {
+		h.Add("Vary", "Accept-Encoding")
+		gz = content.AcceptsGzip(r.Header.Values("Accept-Encoding"))
+	}
+	if gz {
+		// Gzipped unless the cache has found it isn't worth it; a HEAD
+		// claims gzip only once a GET has compressed the object.
+		worth, known := s.gzip.worthIt(key, etag)
+		gz = worth || (!known && r.Method != http.MethodHead)
+	}
+	repETag := etag
+	if gz {
+		repETag = gzipETag(etag)
+	}
 	if status == http.StatusOK {
-		if etag != "" {
-			h.Set("ETag", etag)
+		if repETag != "" {
+			h.Set("ETag", repETag)
 		}
 		if !attrs.ModTime.IsZero() {
 			h.Set("Last-Modified", attrs.ModTime.UTC().Format(http.TimeFormat))
 		}
-		if notModified(r, etag, attrs.ModTime) {
+		if notModified(r, repETag, attrs.ModTime) {
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
@@ -304,6 +326,12 @@ func (s *Server) serveObject(w http.ResponseWriter, r *http.Request, key string,
 		h.Set("Cache-Control", "private, no-cache")
 	}
 	annotate(r.Context(), attribute.String("tldr.object", key))
+	if gz && s.serveGzipped(w, r, key, etag, status) {
+		return
+	}
+	if status == http.StatusOK && etag != "" {
+		h.Set("ETag", etag) // sent as stored after all
+	}
 	h.Set("Content-Length", fmt.Sprint(attrs.Size))
 	if r.Method == http.MethodHead {
 		w.WriteHeader(status)
@@ -320,6 +348,26 @@ func (s *Server) serveObject(w http.ResponseWriter, r *http.Request, key string,
 	if _, err := copyBody(w, rd); err != nil {
 		s.log.DebugContext(r.Context(), "copy aborted", slog.String("key", key), slog.Any("err", err))
 	}
+}
+
+// serveGzipped sends the object gzipped, from the cache or compressing it
+// now, and reports false, having written nothing, when it goes as stored.
+func (s *Server) serveGzipped(w http.ResponseWriter, r *http.Request, key, etag string, status int) bool {
+	h := w.Header()
+	if r.Method == http.MethodHead {
+		h.Set("Content-Encoding", "gzip")
+		w.WriteHeader(status)
+		return true
+	}
+	body, ok := s.gzip.get(r.Context(), key, etag)
+	if !ok {
+		return false
+	}
+	h.Set("Content-Encoding", "gzip")
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(status)
+	_, _ = w.Write(body)
+	return true
 }
 
 // copyBufs are the buffers responses are copied through.

@@ -21,6 +21,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -162,9 +163,13 @@ var routes = []route{
 	{name: "index-gzip", path: func(int) string { return "/" }, header: acceptGzip, status: 200},
 	{name: "sites.json", path: func(int) string { return "/_/sites.json" }, status: 200},
 	{name: "page", path: func(i int) string { return "/" + siteOf(i) + "/" + blobtest.Page(1+i%10) }, status: 200},
+	{name: "page-gzip", path: func(i int) string { return "/" + siteOf(i) + "/" + blobtest.Page(1+i%10) },
+		header: acceptGzip, status: 200},
 	{name: "page-304", path: func(i int) string { return "/" + siteOf(i) + "/" + blobtest.Page(1+i%10) },
 		header: revalidate, status: 304},
 	{name: "asset", path: func(i int) string { return "/" + siteOf(i) + "/" + blobtest.CSS }, status: 200},
+	{name: "asset-gzip", path: func(i int) string { return "/" + siteOf(i) + "/" + blobtest.CSS },
+		header: acceptGzip, status: 200},
 	{name: "dir-redirect", path: func(i int) string {
 		p := blobtest.Page(1 + i%10)
 		return "/" + siteOf(i) + "/" + p[:len(p)-1]
@@ -173,6 +178,9 @@ var routes = []route{
 	{name: "no-site", path: func(i int) string { return fmt.Sprintf("/no-such-site-%d/", i%50) }, status: 404},
 	{name: "deploys.json", path: func(i int) string { return "/_/sites/" + siteOf(i) + "/deploys.json" }, status: 200},
 }
+
+// benchGzipCache is serve's default --gzip-cache.
+const benchGzipCache = 32 << 20
 
 // routeNamed finds a route by name.
 func routeNamed(tb testing.TB, name string) route {
@@ -186,6 +194,35 @@ func routeNamed(tb testing.TB, name string) route {
 	return route{}
 }
 
+// primeGzip has h compress every object a gzip route asks for, so the
+// benchmark measures the steady state: each object compressed once per
+// replica, then served from memory. It goes a writer's worth of requests
+// at a time, retrying any that found every writer busy and went as stored.
+func primeGzip(tb testing.TB, h http.Handler, rt route) {
+	tb.Helper()
+	if !strings.HasSuffix(rt.name, "-gzip") {
+		return
+	}
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
+	for i := range benchSites {
+		sem <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-sem }()
+			p := rt.path(i)
+			for range 10 {
+				w := newSink()
+				h.ServeHTTP(w, get(p, rt.header(h, p)...))
+				if w.h.Get("Content-Encoding") == "gzip" {
+					return
+				}
+			}
+			tb.Errorf("%s: not gzipped", p)
+		})
+	}
+	wg.Wait()
+}
+
 // BenchmarkServe is the CPU cost of each route at 300 concurrent readers,
 // with every pointer cached (the steady state) and a bucket that answers at
 // once: what a replica's CPU limit has to cover. classA/op and classB/op are
@@ -195,9 +232,10 @@ func BenchmarkServe(b *testing.B) {
 		b.Run(rt.name, func(b *testing.B) {
 			bucket, ctr := blobtest.Wrap(docs(b, benchSites), blobtest.Options{})
 			clk := newClock()
-			h := New(Options{Bucket: bucket, PointerTTL: time.Hour, Now: clk.Now}).Handler()
+			h := New(Options{Bucket: bucket, PointerTTL: time.Hour, Now: clk.Now, GzipCache: benchGzipCache}).Handler()
 			// Warm the index and every pointer the requests touch.
 			warm(b, h)
+			primeGzip(b, h, rt)
 			var hdrs sync.Map
 			before := ctr.Snapshot()
 			var seq atomic.Int64
@@ -338,12 +376,13 @@ func BenchmarkExpiry(b *testing.B) {
 // ns/op is wall time over every reader, so req/s is the number to read.
 func BenchmarkLatency(b *testing.B) {
 	lat := cloudLatency(b)
-	for _, name := range []string{"page", "page-304", "asset"} {
+	for _, name := range []string{"page", "page-gzip", "page-304", "asset", "asset-gzip"} {
 		rt := routeNamed(b, name)
 		b.Run(rt.name, func(b *testing.B) {
 			bucket, ctr := blobtest.Wrap(docs(b, benchSites), blobtest.Options{Latency: blobtest.Fixed(lat)})
-			h := New(Options{Bucket: bucket, PointerTTL: time.Hour}).Handler()
+			h := New(Options{Bucket: bucket, PointerTTL: time.Hour, GzipCache: benchGzipCache}).Handler()
 			warm(b, h)
+			primeGzip(b, h, rt)
 			// Prime the browsers' ETags through a view of the same objects
 			// without the latency: 1000 sequential primes at cloud latency
 			// would take most of a minute per round of b.N.

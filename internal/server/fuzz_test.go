@@ -9,7 +9,9 @@ package server
 //	make fuzz FUZZ=FuzzServe FUZZ_PKG=./internal/server FUZZTIME=1m
 
 import (
+	"compress/gzip"
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -45,6 +47,8 @@ func FuzzServe(f *testing.F) {
 		site.DeployPrefix("docs", "20250101000000-old0000") + "index.html": secret,
 		site.DeployPrefix("orphan", deploy) + "index.html":                 secret,
 	} {
+		// Past gzipMin, so the gzipped path serves them too.
+		v = strings.Repeat(v+"\n", 2*gzipMin/(len(v)+1)+1)
 		if err := b.WriteAll(ctx, k, []byte(v), nil); err != nil {
 			f.Fatal(err)
 		}
@@ -52,7 +56,7 @@ func FuzzServe(f *testing.F) {
 	if err := site.WriteMeta(ctx, b, "docs", &site.Meta{Deploy: deploy, Title: "Docs"}); err != nil {
 		f.Fatal(err)
 	}
-	s := New(Options{Bucket: b, PointerTTL: time.Hour})
+	s := New(Options{Bucket: b, PointerTTL: time.Hour, GzipCache: 1 << 20})
 
 	for _, seed := range []struct{ path, query, inm string }{
 		{"/", "", ""},
@@ -94,9 +98,23 @@ func FuzzServe(f *testing.F) {
 		if inm != "" && !strings.ContainsAny(inm, "\r\n\x00") {
 			r.Header.Set("If-None-Match", inm)
 		}
+		if len(path)%2 == 0 { // half the requests take gzip, as browsers do
+			r.Header.Set("Accept-Encoding", "gzip")
+		}
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
 		body := w.Body.String()
+		if w.Header().Get("Content-Encoding") == "gzip" && r.Method == http.MethodGet && w.Body.Len() > 0 {
+			zr, err := gzip.NewReader(w.Body)
+			if err != nil {
+				t.Fatalf("%q: gzip: %v", path, err)
+			}
+			p, err := io.ReadAll(zr)
+			if err != nil {
+				t.Fatalf("%q: gzip: %v", path, err)
+			}
+			body = string(p)
+		}
 
 		switch w.Code {
 		case 200, 301, 304, 400, 404:

@@ -62,10 +62,17 @@ func defaultWorkload() workload {
 }
 
 // Response weights for egress to readers: a zensical site's real sizes
-// (uncompressed: tldr serves objects as stored), not the fixture's.
+// as stored, not the fixture's.
 var weights = map[string]int64{
 	"html": 40 << 10, "css": 150 << 10, "js": 110 << 10, "image": 20 << 10, "search": 400 << 10,
 	"404": 20 << 10,
+}
+
+// gzipRatios divide a weight when the response goes gzipped: level 5 on a
+// zensical build's own HTML, CSS, JavaScript and search index (this
+// repository's docs site). Images are never gzipped.
+var gzipRatios = map[string]float64{
+	"html": 4.41, "css": 5.63, "js": 3.43, "search": 3.35, "404": 4.41,
 }
 
 const smallResponse = 512 // a 304, 301 or other bodiless answer, headers included
@@ -138,7 +145,7 @@ func simulate(t *testing.T, w workload) tally {
 	end := s.measureFrom.Add(w.Span)
 	s.reps = make([]http.Handler, w.Replicas)
 	for i := range s.reps {
-		s.reps[i] = New(Options{Bucket: bucket, PointerTTL: w.TTL, Now: s.clk.Now})
+		s.reps[i] = New(Options{Bucket: bucket, PointerTTL: w.TTL, Now: s.clk.Now, GzipCache: benchGzipCache})
 	}
 	rng := rand.New(rand.NewPCG(w.Seed, w.Seed^0x9e3779b97f4a7c15))
 	s.zipf = rand.NewZipf(rng, w.Zipf, 1, uint64(w.Sites-1))
@@ -222,6 +229,7 @@ func (s *sim) send(rd *reader, kind, method, path string, cacheable bool) {
 	}
 	r, _ := http.NewRequest(method, "http://docs.example.com"+path, nil)
 	r.Header.Set("Sec-Fetch-Mode", "navigate")
+	r.Header.Set("Accept-Encoding", "gzip, deflate, br, zstd")
 	if held && c.etag != "" {
 		r.Header.Set("If-None-Match", c.etag)
 	}
@@ -258,7 +266,11 @@ func (s *sim) record(kind string, ops blobtest.Counts) {
 	case kind == "index":
 		tl.egress += s.w.IndexBytes
 	case s.sink.status == http.StatusOK || s.sink.status == http.StatusNotFound:
-		tl.egress += weights[kind]
+		if s.sink.h.Get("Content-Encoding") == "gzip" {
+			tl.egress += int64(float64(weights[kind]) / gzipRatios[kind])
+		} else {
+			tl.egress += weights[kind]
+		}
 	default:
 		tl.egress += smallResponse
 	}
@@ -393,8 +405,8 @@ func TestCostProfile(t *testing.T) {
 	p("\n## Monthly cost at %d sites\n\n", benchSites)
 	p("Serving at the default `--pointer-ttl 30s` and at `5m`; publishing %d times per site per working day "+
 		"(%d files, %.2f Class A per file measured), daily cleanup (%.1f Class A and %.1f Class B per site measured), "+
-		"and %.0f GB stored (%d deploys x %d MB per site). Egress is the bytes served to readers (the index gzipped, "+
-		"site files as stored), if they reach tldr over the internet; inside a VPC or over interconnect it is billed "+
+		"and %.0f GB stored (%d deploys x %d MB per site). Egress is the bytes served to readers, gzipped where tldr "+
+		"compresses them, if they reach tldr over the internet; inside a VPC or over interconnect it is billed "+
 		"differently or not at all.\n\n",
 		publishesPerDay, filesPerSite, pub, clean.a, clean.b, storageGB, deploysStored, siteMB)
 	p("| Cloud | Hours | TTL | Serving ops | Publish ops | Cleanup ops | Storage | Bucket total | Egress |\n")

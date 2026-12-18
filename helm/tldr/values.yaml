@@ -48,6 +48,11 @@ server:
   oidc:
     secretName: ""
   logLevel: info
+  # MiB of memory per replica for site files kept gzipped (--gzip-cache): each
+  # is compressed once and then served from memory, one bucket call per request
+  # rather than two. 0 serves site files as stored. Raise
+  # resources.limits.memory by as much as you raise this.
+  gzipCacheMiB: 32
   # Appended to `tldr serve` (e.g. --pointer-ttl=1m, --session-ttl=8h).
   extraArgs: []
   # Extra env for the server container, after the telemetry env (so it wins

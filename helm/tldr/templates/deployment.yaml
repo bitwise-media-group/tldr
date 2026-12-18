@@ -56,6 +56,7 @@ spec:
             - --oidc-dir=/etc/tldr/oidc
             # What the index's deploy history tells readers the cleanup job keeps.
             - --cleanup-keep={{ if .Values.cleanup.enabled }}{{ .Values.cleanup.keep }}{{ else }}-1{{ end }}
+            - --gzip-cache={{ include "tldr.gzipCacheMiB" . }}
             {{- range .Values.server.extraArgs }}
             - {{ . | quote }}
             {{- end }}

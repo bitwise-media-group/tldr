@@ -24,8 +24,9 @@ import (
 // metrics are the server's own instruments, beside otelhttp's http.server.*
 // and gocloud's per-call bucket metrics.
 type metrics struct {
-	// lookups counts pointer-cache lookups by kind (pointer, index) and
-	// result (hit, miss): a miss is what may cost a bucket read.
+	// lookups counts cache lookups by kind (pointer, index, gzip) and
+	// result (hit, miss, and for gzip busy): a miss is what may cost a
+	// bucket read.
 	lookups metric.Int64Counter
 	// refresh is how long an index rebuild takes: a list plus a read per
 	// expired pointer.
@@ -40,7 +41,7 @@ func newMetrics() *metrics {
 	// Instrument creation only fails on an invalid name; the no-op ones
 	// returned alongside keep the server running regardless.
 	m.lookups, _ = meter.Int64Counter("tldr.cache.lookups",
-		metric.WithDescription("Pointer and index cache lookups, by kind and result."),
+		metric.WithDescription("Pointer, index and gzipped-file cache lookups, by kind and result."),
 		metric.WithUnit("{lookup}"))
 	m.refresh, _ = meter.Float64Histogram("tldr.index.refresh.duration",
 		metric.WithDescription("How long an index rebuild (a list and the expired pointers' reads) takes."),

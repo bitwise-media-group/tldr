@@ -100,7 +100,8 @@ func RenderIndex(w http.ResponseWriter, r *http.Request, ix Index) {
 		recent = recent[:recentCount]
 	}
 	p.Recent = recent
-	write(w, r, "index.html.tmpl", http.StatusOK, "private, no-cache", p)
+	// At 1000 sites the page is 1.8 MB of HTML and gzip makes it 60 KiB.
+	write(w, r, "index.html.tmpl", http.StatusOK, "private, no-cache", true, p)
 }
 
 func newRow(s Site, now time.Time) row {

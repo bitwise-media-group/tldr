@@ -15,6 +15,16 @@ render() {
   helm template tldr "$chart" --namespace tldr --set "$required" "$@" >/dev/null
 }
 
+# expect <text> <helm args...>: the render must contain text.
+expect() {
+  want=$1
+  shift
+  if ! helm template tldr "$chart" --namespace tldr --set "$required" "$@" | grep -qF -- "$want"; then
+    echo "test-chart: rendering with $* lacks: $want" >&2
+    exit 1
+  fi
+}
+
 helm lint --strict "$chart" --set "$required"
 render
 render --set dexClient.enabled=true
@@ -38,4 +48,16 @@ render --set telemetry.otlpEndpoint=http://otel-collector:4317 --set telemetry.o
   --set telemetry.prometheus.enabled=true --set telemetry.metrics=false \
   --set-json 'server.env=[{"name":"OTEL_TRACES_SAMPLER","value":"always_on"}]' \
   --set-json 'cleanup.env=[{"name":"OTEL_SERVICE_NAME","value":"docs-cleanup"}]'
+expect '- --gzip-cache=32'
+expect '- --gzip-cache=0' --set server.gzipCacheMiB=0
+expect '- --gzip-cache=1024' --set server.gzipCacheMiB=1024
+expect '- --gzip-cache=64' --set-json server.gzipCacheMiB=64
+for bad in nope -1 1.5; do
+  if helm template tldr "$chart" --namespace tldr --set "$required" --set-json "server.gzipCacheMiB=\"$bad\"" \
+    >/dev/null 2>&1 || helm template tldr "$chart" --namespace tldr --set "$required" \
+    --set "server.gzipCacheMiB=$bad" >/dev/null 2>&1; then
+    echo "test-chart: server.gzipCacheMiB=$bad rendered; want it refused" >&2
+    exit 1
+  fi
+done
 echo "test-chart: ok"

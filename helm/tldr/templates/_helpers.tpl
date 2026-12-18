@@ -127,3 +127,19 @@ Call with (dict "root" $ "component" "server"|"cleanup").
 {{ toYaml . }}
 {{- end }}
 {{- end -}}
+
+{{/*
+--gzip-cache's value: server.gzipCacheMiB, refused unless a whole number of
+MiB, 0 or more (int would quietly turn anything else into 0, which turns
+compression off).
+*/}}
+{{- define "tldr.gzipCacheMiB" -}}
+{{- $v := .Values.server.gzipCacheMiB -}}
+{{- if not (or (kindIs "float64" $v) (kindIs "int64" $v) (kindIs "int" $v)) -}}
+{{- fail (printf "server.gzipCacheMiB must be a number of MiB, not %q" (toString $v)) -}}
+{{- end -}}
+{{- if or (lt (float64 $v) 0.0) (ne (float64 $v) (float64 (int64 $v))) -}}
+{{- fail (printf "server.gzipCacheMiB must be a whole number of MiB, 0 or more, not %v" $v) -}}
+{{- end -}}
+{{- int64 $v -}}
+{{- end -}}
