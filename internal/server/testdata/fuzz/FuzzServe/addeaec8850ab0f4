@@ -1,0 +1,4 @@
+go test fuzz v1
+string("/docs/\xe2")
+string("")
+string("0")

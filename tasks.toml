@@ -31,3 +31,29 @@ run = "./scripts/test-chart.sh"
 description = "run the unit tests with coverage, then render the chart"
 run = [{ task = "go-test" }, { task = "test-chart" }]
 
+
+# The serving benchmarks at the scale tldr is sized for (1000 sites, 300
+# concurrent readers): CPU and allocations per route, bucket calls per
+# request by billing class, and throughput and tail latency against a bucket
+# with cloud latency (TLDR_BENCH_LATENCY, 25ms by default). BENCH narrows
+# them (BENCH=Latency), BENCHTIME lengthens them.
+[bench]
+description = "benchmark serving at 1000 sites and 300 concurrent readers"
+dir = "{{config_root}}"
+run = "go test -run '^$' -bench \"${BENCH:-.}\" -benchtime \"${BENCHTIME:-1s}\" -benchmem ./internal/server"
+
+# The cost model: readers browsing through real replicas in virtual time,
+# their bucket calls priced for GCS and S3: the report
+# docs/concepts/capacity.md quotes. It prints to the test log;
+# TLDR_COST_OUT=<file> also writes it there as Markdown.
+[cost-profile]
+description = "simulate an hour of readers and price the bucket calls"
+dir = "{{config_root}}"
+env = { TLDR_COST_PROFILE = "1" }
+run = "go test -count 1 -run '^TestCostProfile$' -v ./internal/server"
+
+# Every fuzz target for FUZZTIME each; the archetype's `fuzz` runs one.
+[fuzz-all]
+description = "fuzz every target in turn (FUZZTIME=30s each)"
+dir = "{{config_root}}"
+run = "./scripts/fuzz-all.sh"
