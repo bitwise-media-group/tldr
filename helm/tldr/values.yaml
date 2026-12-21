@@ -39,12 +39,24 @@ server:
   # The origin users reach tldr at, e.g. https://docs.example.com. The OIDC
   # redirect URI is <externalURL>/_/auth/callback. Required.
   externalURL: ""
-  # Groups (the id token's groups claim) allowed in, as a list or a
-  # comma-separated string; empty admits every signed-in user.
+  auth:
+    # Who can read (--auth):
+    #   required  every page needs an OIDC sign-in.
+    #   optional  anyone reads; the index offers a sign-in, which
+    #             allowedGroups restricts.
+    #   none      no OIDC client and no sign-in: anyone who can reach the
+    #             server reads every site. Only for deployments where network
+    #             access already controls who can connect (a zero-trust proxy
+    #             in front, a private network). Refuses dexClient.enabled and
+    #             allowedGroups.
+    mode: required
+  # Groups (the id token's groups claim) allowed to sign in, as a list or a
+  # comma-separated string; empty admits every signed-in user. With
+  # auth.mode optional they decide who may sign in, not who may read.
   allowedGroups: []
   # The OIDC client: a Secret holding issuer, clientID and clientSecret keys,
   # mounted as files at /etc/tldr/oidc. Defaults to <fullname>-dex-client, the
-  # Secret the DexClient writes (dexClient.enabled).
+  # Secret the DexClient writes (dexClient.enabled). Unused with auth.mode none.
   oidc:
     secretName: ""
   logLevel: info

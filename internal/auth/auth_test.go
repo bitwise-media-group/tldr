@@ -134,6 +134,18 @@ type harness struct {
 
 func newHarness(t *testing.T, iss *fakeIssuer, allowed []string) *harness {
 	t.Helper()
+	return buildHarness(t, iss, allowed, false)
+}
+
+// newOptionalHarness is a harness whose pages sit behind Identify: anyone
+// reads, and the page echoes the signed-in email after the path.
+func newOptionalHarness(t *testing.T, iss *fakeIssuer, allowed []string) *harness {
+	t.Helper()
+	return buildHarness(t, iss, allowed, true)
+}
+
+func buildHarness(t *testing.T, iss *fakeIssuer, allowed []string, anonymous bool) *harness {
+	t.Helper()
 	h := &harness{now: time.Now()}
 	mux := http.NewServeMux()
 	h.app = httptest.NewServer(mux)
@@ -147,9 +159,18 @@ func newHarness(t *testing.T, iss *fakeIssuer, allowed []string) *harness {
 		t.Fatal(err)
 	}
 	h.authn = a
-	page := a.Require(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	echo := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "page:"+r.URL.RequestURI())
-	}), func(p string) bool { return p == "/_/sites.json" })
+		if s, ok := SessionFrom(r.Context()); ok && anonymous {
+			_, _ = io.WriteString(w, " as "+s.Email)
+		}
+	})
+	var page http.Handler
+	if anonymous {
+		page = a.Identify(echo)
+	} else {
+		page = a.Require(echo, func(p string) bool { return p == "/_/sites.json" })
+	}
 	mux.Handle("/_/auth/", a)
 	mux.Handle("/", page)
 	jar, _ := cookiejar.New(nil)
@@ -342,9 +363,10 @@ func TestGroupDeny(t *testing.T) {
 func TestCallbackRejects(t *testing.T) {
 	iss := newIssuer(t)
 	h := newHarness(t, iss, nil)
-	// no login cookie
-	if status, _ := h.get(t, CallbackPath+"?code=x&state=y"); status != http.StatusBadRequest {
-		t.Errorf("callback without a login: %d", status)
+	// no login cookie; trying again starts a sign-in even where / is open
+	status, body := h.get(t, CallbackPath+"?code=x&state=y")
+	if status != http.StatusBadRequest || !strings.Contains(body, `href="`+LoginPath+`"`) {
+		t.Errorf("callback without a login: %d, or Try again does not link to %s", status, LoginPath)
 	}
 	// a state that does not match the login
 	h.client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
@@ -359,7 +381,7 @@ func TestCallbackRejects(t *testing.T) {
 	// an ID token minted for another sign-in (nonce mismatch)
 	iss.nonceHack = "someone-elses"
 	h.client.CheckRedirect = nil
-	status, body := h.get(t, "/")
+	status, body = h.get(t, "/")
 	if status != http.StatusBadRequest || !strings.Contains(body, "not issued for this sign-in") {
 		t.Errorf("nonce mismatch: %d %q", status, body)
 	}
@@ -377,6 +399,11 @@ func TestLogout(t *testing.T) {
 			t.Error("session survived logout")
 		}
 	}
+	// "/" may be open to everyone (Identify), so signing in again goes
+	// through the login endpoint
+	if _, body := h.get(t, LogoutPath); !strings.Contains(body, `href="`+LoginPath+`"`) {
+		t.Errorf("logout page's Sign in again does not link to %s", LoginPath)
+	}
 }
 
 func TestOpenRedirect(t *testing.T) {
@@ -393,6 +420,8 @@ func TestOpenRedirect(t *testing.T) {
 		"/\r\nLocation: http://evil":    "/",
 		"/_/auth/callback?code=1":       "/",
 		"/_/auth/logout":                "/",
+		"/_/auth/login":                 "/",
+		"/_/auth/login?return=/docs/":   "/",
 		"/" + strings.Repeat("a", 3000): "/",
 	}
 	for in, want := range tests {
@@ -404,6 +433,95 @@ func TestOpenRedirect(t *testing.T) {
 	h := newHarness(t, newIssuer(t), nil)
 	if _, body := h.get(t, "//evil.example.com/x"); body != "page:/" && !strings.HasPrefix(body, "page:/") {
 		t.Errorf("open redirect: landed on %q", body)
+	}
+	// and so does one started at the login endpoint with a foreign return
+	o := newOptionalHarness(t, newIssuer(t), nil)
+	for _, ret := range []string{"//evil.example.com/x", "https://evil.example.com/", "/_/auth/logout"} {
+		if _, body := o.get(t, LoginPath+"?return="+url.QueryEscape(ret)); body != "page:/ as user@example.com" {
+			t.Errorf("login return %q: landed on %q, want /", ret, body)
+		}
+	}
+	if got := LoginURL("//evil.example.com/"); got != LoginPath+"?return=%2F" {
+		t.Errorf("LoginURL(//evil) = %q", got)
+	}
+	if got := LoginURL("/docs/a?b=c"); got != LoginPath+"?return=%2Fdocs%2Fa%3Fb%3Dc" {
+		t.Errorf("LoginURL(/docs/a?b=c) = %q", got)
+	}
+}
+
+func TestIdentifyAnonymous(t *testing.T) {
+	iss := newIssuer(t)
+	h := newOptionalHarness(t, iss, nil)
+	h.client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	// a reader with no session reads, whatever kind of request it is
+	for _, p := range []string{"/", "/docs/", "/_/sites.json"} {
+		if status, body := h.get(t, p); status != 200 || body != "page:"+p {
+			t.Errorf("anonymous %s: %d %q", p, status, body)
+		}
+	}
+	u, _ := url.Parse(h.app.URL)
+	if len(h.client.Jar.Cookies(u)) != 0 {
+		t.Error("an anonymous read set a cookie")
+	}
+	// a cookie that does not open is ignored, not refused
+	req, _ := http.NewRequest(http.MethodGet, h.app.URL+"/docs/", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: "garbage"})
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Errorf("bad cookie: %d, want an anonymous 200", resp.StatusCode)
+	}
+}
+
+func TestIdentifyLogin(t *testing.T) {
+	iss := newIssuer(t)
+	h := newOptionalHarness(t, iss, nil)
+	status, body := h.get(t, LoginPath+"?return=/docs/")
+	if status != 200 || body != "page:/docs/ as user@example.com" {
+		t.Fatalf("after login: %d %q, want /docs/ with the session", status, body)
+	}
+	// with a session, Identify carries it on every page, without the issuer
+	iss.Close()
+	if status, body := h.get(t, "/other/"); status != 200 || body != "page:/other/ as user@example.com" {
+		t.Errorf("with session: %d %q", status, body)
+	}
+	// and the login endpoint sends a signed-in reader straight back
+	h.client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := h.client.Get(h.app.URL + LoginURL("/docs/guide/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if loc := resp.Header.Get("Location"); resp.StatusCode != http.StatusFound || loc != "/docs/guide/" {
+		t.Errorf("login while signed in: %d to %q, want 302 to /docs/guide/", resp.StatusCode, loc)
+	}
+}
+
+func TestIdentifyGroupDeny(t *testing.T) {
+	iss := newIssuer(t)
+	iss.groups = []string{"sales@example.com"}
+	h := newOptionalHarness(t, iss, []string{"eng@example.com"})
+	// allowed groups decide who may sign in
+	status, body := h.get(t, LoginURL("/docs/"))
+	if status != http.StatusForbidden || !strings.Contains(body, "Access denied") {
+		t.Errorf("denied group's sign-in: %d %q", status, body)
+	}
+	// not who may read
+	if status, body := h.get(t, "/docs/"); status != 200 || body != "page:/docs/" {
+		t.Errorf("denied account reading: %d %q, want an anonymous 200", status, body)
+	}
+	// a session minted before the allow-list narrowed reads anonymously
+	iss.groups = []string{"eng@example.com"}
+	h2 := newOptionalHarness(t, iss, []string{"eng@example.com"})
+	if _, body := h2.get(t, LoginURL("/")); body != "page:/ as user@example.com" {
+		t.Fatalf("allowed group's sign-in: %q", body)
+	}
+	h2.authn.cfg.AllowedGroups = []string{"platform@example.com"}
+	if status, body := h2.get(t, "/"); status != 200 || body != "page:/" {
+		t.Errorf("narrowed allow-list: %d %q, want an anonymous 200", status, body)
 	}
 }
 

@@ -2,6 +2,12 @@ tldr {{ .Chart.AppVersion }} deployed to namespace {{ .Release.Namespace }}.
 
 Sites are served at {{ .Values.server.externalURL }}/<site>/ from {{ .Values.bucket }},
 with the index of every site at {{ .Values.server.externalURL }}/.
+{{- $auth := include "tldr.authMode" . }}
+{{- if eq $auth "optional" }}
+Anyone who can reach it reads every site; signing in (from the index) is optional.
+{{- else if eq $auth "none" }}
+There is no sign-in: anyone who can reach it reads every site.
+{{- end }}
 
 Publish a built site with the tldr CLI (brew install --cask bitwise-media-group/tap/tldr):
 

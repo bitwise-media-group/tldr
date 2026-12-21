@@ -22,21 +22,22 @@ exported. See [Observability](../concepts/observability.md).
 
 ## `tldr serve`
 
-Serve every site in the bucket with GitHub Pages semantics, and an index of them at `/`, behind an OIDC sign-in. See
-[Serving & sign-in](../concepts/serving.md).
+Serve every site in the bucket with GitHub Pages semantics, and an index of them at `/`, behind an OIDC sign-in or open
+to readers. See [Serving & sign-in](../concepts/serving.md).
 
-| Flag                 | Default          | Meaning                                                                                                                              |
-| -------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `--bucket`           |                  | the bucket URL                                                                                                                       |
-| `--listen`           | `:8080`          | listen address                                                                                                                       |
-| `--external-url`     |                  | the origin users reach tldr at, e.g. `https://docs.example.com`; the redirect URI is `<external-url>/_/auth/callback`                |
-| `--oidc-dir`         | `/etc/tldr/oidc` | directory holding the OIDC client's `issuer`, `clientID` and `clientSecret` files                                                    |
-| `--allowed-groups`   |                  | comma-separated groups allowed to sign in; empty allows every user                                                                   |
-| `--pointer-ttl`      | `30s`            | how long `site.json` and the index are cached                                                                                        |
-| `--gzip-cache`       | `32`             | MiB of memory for site files kept gzipped, compressed once and served to browsers that accept gzip; `0` serves them as stored        |
-| `--session-ttl`      | `1h`             | how long a sign-in lasts                                                                                                             |
-| `--cleanup-keep`     | `3`              | the `--keep` the cleanup job runs with, so the index's deploy history can say what it deletes; `-1` when cleanup runs some other way |
-| `--insecure-no-auth` | `false`          | serve without authentication; development only, and refused unless `--listen` is a loopback address                                  |
+| Flag                 | Default          | Meaning                                                                                                                                                                                                                |
+| -------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--bucket`           |                  | the bucket URL                                                                                                                                                                                                         |
+| `--listen`           | `:8080`          | listen address                                                                                                                                                                                                         |
+| `--external-url`     |                  | the origin users reach tldr at, e.g. `https://docs.example.com`; the redirect URI is `<external-url>/_/auth/callback`                                                                                                  |
+| `--auth`             | `required`       | who can read: `required` (every page needs a sign-in), `optional` (anyone reads, sign-in is offered) or `none` (no sign-in; only behind a network that controls access); see [Sign-in](../concepts/serving.md#sign-in) |
+| `--oidc-dir`         | `/etc/tldr/oidc` | directory holding the OIDC client's `issuer`, `clientID` and `clientSecret` files; not read with `--auth=none`                                                                                                         |
+| `--allowed-groups`   |                  | comma-separated groups allowed to sign in; empty allows every user the provider signs in. With `--auth=optional` they decide who may sign in, not who may read; refused with `--auth=none`                             |
+| `--pointer-ttl`      | `30s`            | how long `site.json` and the index are cached                                                                                                                                                                          |
+| `--gzip-cache`       | `32`             | MiB of memory for site files kept gzipped, compressed once and served to browsers that accept gzip; `0` serves them as stored                                                                                          |
+| `--session-ttl`      | `1h`             | how long a sign-in lasts                                                                                                                                                                                               |
+| `--cleanup-keep`     | `3`              | the `--keep` the cleanup job runs with, so the index's deploy history can say what it deletes; `-1` when cleanup runs some other way                                                                                   |
+| `--insecure-no-auth` | `false`          | `--auth=none` for development, refused unless `--listen` is a loopback address; not with `--auth`                                                                                                                      |
 
 `/_/healthz` and `/_/readyz` (the bucket is reachable) are unauthenticated. `SIGTERM` drains in-flight requests for up
 to 20 seconds.

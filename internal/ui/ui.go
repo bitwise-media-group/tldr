@@ -52,11 +52,15 @@ type Chrome struct {
 	SignedIn bool
 	// Email is the signed-in account, when the session carries one.
 	Email string
+	// SignIn is the href of a "Sign in" link, shown in place of the
+	// sign-out link; empty hides it.
+	SignIn string
 	// Bucket is the bucket, as the footer and the rollback commands name it
 	// (no query string); empty leaves it out.
 	Bucket string
-	// Reader is set on pages past the sign-in, where /_/sites.json answers:
-	// the footer links to it.
+	// Reader is set on the pages the server renders for someone allowed to
+	// read, who can also fetch /_/sites.json: the footer links to it. The
+	// authenticator's own pages leave it unset.
 	Reader bool
 }
 

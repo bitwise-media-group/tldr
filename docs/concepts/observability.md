@@ -91,7 +91,8 @@ on, the same records go to the collector as OTel log records, at the same level.
 
 | Event                                     | Level | Attributes                                                        |
 | ----------------------------------------- | ----- | ----------------------------------------------------------------- |
-| `serving`                                 | info  | `addr`, `version`, `auth`                                         |
+| `serving`                                 | info  | `addr`, `version`, `auth` (the `--auth` mode)                     |
+| `serving WITHOUT sign-in (--auth=none)…`  | warn  | none: anyone who can reach the listener reads every site          |
 | `signed in` / `sign-in denied by group`   | info  | `sub`, `email`                                                    |
 | `sign-in failed`                          | warn  | `reason`, `err`                                                   |
 | `bucket error`                            | error | `path`, `err`: the bucket failed a request (the reader saw a 502) |

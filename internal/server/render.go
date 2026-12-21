@@ -13,12 +13,16 @@ import (
 	"github.com/bitwise-media-group/tldr/internal/ui"
 )
 
-// chrome is what a page's header and footer show for r.
+// chrome is what a page's header and footer show for r. A reader with no
+// session is offered a sign-in that comes back to this page; that happens only
+// with --auth=optional, since under Require every page has a session.
 func (s *Server) chrome(r *http.Request) ui.Chrome {
 	c := ui.Chrome{Host: r.Host, Bucket: s.bucketName, Reader: true}
 	if sess, ok := auth.SessionFrom(r.Context()); ok {
 		c.SignedIn = true
 		c.Email = sess.Email
+	} else if s.auth != nil {
+		c.SignIn = auth.LoginURL(r.URL.RequestURI())
 	}
 	return c
 }

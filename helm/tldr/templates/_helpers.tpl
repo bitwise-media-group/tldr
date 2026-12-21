@@ -129,6 +129,27 @@ Call with (dict "root" $ "component" "server"|"cleanup").
 {{- end -}}
 
 {{/*
+--auth's value: server.auth.mode, refused unless required, optional or none.
+none has no sign-in, so it also refuses what only a sign-in uses: the
+DexClient and allowedGroups (a list or a string).
+*/}}
+{{- define "tldr.authMode" -}}
+{{- $mode := toString .Values.server.auth.mode -}}
+{{- if not (has $mode (list "required" "optional" "none")) -}}
+{{- fail (printf "server.auth.mode must be required, optional or none, not %q" $mode) -}}
+{{- end -}}
+{{- if eq $mode "none" -}}
+{{- if .Values.dexClient.enabled -}}
+{{- fail "dexClient.enabled needs sign-in; it has no use with server.auth.mode none" -}}
+{{- end -}}
+{{- if .Values.server.allowedGroups -}}
+{{- fail "server.allowedGroups needs sign-in; it has no effect with server.auth.mode none" -}}
+{{- end -}}
+{{- end -}}
+{{- $mode -}}
+{{- end -}}
+
+{{/*
 --gzip-cache's value: server.gzipCacheMiB, refused unless a whole number of
 MiB, 0 or more (int would quietly turn anything else into 0, which turns
 compression off).

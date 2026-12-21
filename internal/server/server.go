@@ -14,8 +14,11 @@
 //	404                   the site's own 404.html (status 404), else built in
 //	/_/healthz, /_/readyz unauthenticated probes; readyz checks the bucket
 //
-// <deploy> is the prefix site.json points at (see package site). Everything
-// but the probes and the auth endpoints sits behind the Authenticator.
+// <deploy> is the prefix site.json points at (see package site). With an
+// Authenticator, everything but the probes and the auth endpoints sits behind
+// it: Require (every page needs a sign-in) or, with Anonymous, Identify
+// (anyone reads, and a reader who signs in is known by their session).
+// Without one there is no sign-in and the auth endpoints are 404.
 package server
 
 import (
@@ -50,9 +53,12 @@ const (
 // Options configures a Server.
 type Options struct {
 	Bucket *blob.Bucket
-	// Auth guards every page; nil serves without authentication (the
-	// dev-only --insecure-no-auth).
+	// Auth guards every page; nil serves without authentication
+	// (--auth=none, or the dev-only --insecure-no-auth).
 	Auth *auth.Authenticator
+	// Anonymous lets anyone read while Auth still offers a sign-in
+	// (--auth=optional). It applies only with an Auth.
+	Anonymous bool
 	// BucketURL is the bucket's URL, which pages show (without its query)
 	// and the History drawer's rollback commands use. Empty leaves it out.
 	BucketURL string
@@ -105,7 +111,10 @@ func New(o Options) *Server {
 		now:        o.Now,
 	}
 	s.pages = http.HandlerFunc(s.servePage)
-	if o.Auth != nil {
+	switch {
+	case o.Auth != nil && o.Anonymous:
+		s.pages = o.Auth.Identify(s.pages)
+	case o.Auth != nil:
 		s.pages = o.Auth.Require(s.pages, isAPI)
 	}
 	return s

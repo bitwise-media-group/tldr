@@ -23,7 +23,7 @@ import (
 func FuzzSafeReturn(f *testing.F) {
 	for _, s := range []string{
 		"/", "/docs/", "/docs/a?b=c", "//evil.example", "/\\evil.example", "https://evil.example/",
-		"/%2F%2Fevil.example", "/docs/\t/x", "javascript:alert(1)", "/_/auth/callback?x",
+		"/%2F%2Fevil.example", "/docs/\t/x", "javascript:alert(1)", "/_/auth/callback?x", "/_/auth/login?return=/",
 		"/docs/@evil.example", "/docs/../../", "\\\\evil", "/a#frag", "/" + strings.Repeat("a", 2048),
 	} {
 		f.Add(s)
@@ -50,7 +50,8 @@ func FuzzSafeReturn(f *testing.F) {
 		if r := base.ResolveReference(u); r.Host != base.Host || r.Scheme != base.Scheme {
 			t.Fatalf("SafeReturn(%q) = %q resolves to %s", in, out, r)
 		}
-		if strings.HasPrefix(u.Path, CallbackPath) || strings.HasPrefix(u.Path, LogoutPath) {
+		if strings.HasPrefix(u.Path, LoginPath) || strings.HasPrefix(u.Path, CallbackPath) ||
+			strings.HasPrefix(u.Path, LogoutPath) {
 			t.Fatalf("SafeReturn(%q) = %q returns into the auth endpoints", in, out)
 		}
 	})

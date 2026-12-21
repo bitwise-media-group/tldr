@@ -1,5 +1,6 @@
 # Copyright 2026 BitWise Media Group Ltd
 # SPDX-License-Identifier: MIT
+{{- $auth := include "tldr.authMode" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -51,9 +52,14 @@ spec:
             - --listen=:8080
             - --bucket={{ .Values.bucket }}
             - --external-url={{ .Values.server.externalURL }}
+            {{- if ne $auth "required" }}
+            - --auth={{ $auth }}
+            {{- end }}
+            {{- if ne $auth "none" }}
             {{- $groups := .Values.server.allowedGroups }}
             - --allowed-groups={{ if kindIs "string" $groups }}{{ $groups }}{{ else }}{{ join "," $groups }}{{ end }}
             - --oidc-dir=/etc/tldr/oidc
+            {{- end }}
             # What the index's deploy history tells readers the cleanup job keeps.
             - --cleanup-keep={{ if .Values.cleanup.enabled }}{{ .Values.cleanup.keep }}{{ else }}-1{{ end }}
             - --gzip-cache={{ include "tldr.gzipCacheMiB" . }}
@@ -89,6 +95,7 @@ spec:
             {{- toYaml .Values.server.resources | nindent 12 }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
+          {{- if ne $auth "none" }}
           volumeMounts:
             - name: oidc
               mountPath: /etc/tldr/oidc
@@ -97,6 +104,7 @@ spec:
         - name: oidc
           secret:
             secretName: {{ include "tldr.oidcSecretName" . }}
+          {{- end }}
       {{- with .Values.server.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

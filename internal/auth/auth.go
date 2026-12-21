@@ -4,6 +4,12 @@
 // Package auth puts tldr behind dex: the OIDC authorization code flow with
 // PKCE, and a stateless session in an AES-GCM sealed cookie.
 //
+// Two middlewares put a session in a request's context. Require admits only
+// requests with a session and starts a sign-in for the rest: every page needs
+// one. Identify admits every request and only recognizes a session when there
+// is one: readers browse anonymously and sign in at LoginPath when they want
+// to. In both, AllowedGroups decides who may hold a session.
+//
 // The client is the DexClient the manifests ship; dex-client-controller
 // writes its credentials to the tldr-dex-client Secret (issuer, clientID,
 // clientSecret), which the Deployment mounts as files. The session cookie
@@ -39,8 +45,10 @@ import (
 )
 
 const (
-	// CallbackPath and LogoutPath are the server's auth endpoints; the
-	// DexClient's redirect URI is <external URL>/_/auth/callback.
+	// LoginPath, CallbackPath and LogoutPath are the server's auth
+	// endpoints; the DexClient's redirect URI is <external URL>/_/auth/callback.
+	// LoginPath starts a sign-in and comes back to its return parameter.
+	LoginPath    = "/_/auth/login"
 	CallbackPath = "/_/auth/callback"
 	LogoutPath   = "/_/auth/logout"
 
@@ -189,11 +197,27 @@ func (a *Authenticator) provider(ctx context.Context) (*oauth2.Config, *oidc.IDT
 }
 
 // Handles reports whether path is one of the Authenticator's own endpoints.
-func Handles(path string) bool { return path == CallbackPath || path == LogoutPath }
+func Handles(path string) bool {
+	return path == LoginPath || path == CallbackPath || path == LogoutPath
+}
 
-// ServeHTTP serves the callback and logout endpoints.
+// LoginURL is the link that signs a reader in and brings them back to ret
+// (a same-origin path; anything else comes back to /).
+func LoginURL(ret string) string {
+	return LoginPath + "?return=" + url.QueryEscape(SafeReturn(ret))
+}
+
+// ServeHTTP serves the login, callback and logout endpoints.
 func (a *Authenticator) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
+	case LoginPath:
+		ret := SafeReturn(r.URL.Query().Get("return"))
+		if s, ok := a.session(r); ok && a.allowed(s.Groups) {
+			w.Header().Set("Cache-Control", "no-store")
+			http.Redirect(w, r, ret, http.StatusFound)
+			return
+		}
+		a.begin(w, r, ret)
 	case CallbackPath:
 		a.callback(w, r)
 	case LogoutPath:
@@ -201,7 +225,7 @@ func (a *Authenticator) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		notice(w, r, ui.Notice{
 			Status: http.StatusOK, Title: "Signed out",
 			Message: ui.Textf("You have signed out of the documentation index."),
-			Actions: []ui.Action{{Text: "Sign in again", Href: "/", Primary: true}},
+			Actions: []ui.Action{{Text: "Sign in again", Href: LoginPath, Primary: true}},
 		})
 	default:
 		http.NotFound(w, r)
@@ -209,12 +233,12 @@ func (a *Authenticator) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // Require admits requests with a valid session and starts a sign-in for the
-// rest. Only navigations are redirected to dex: paths in api (JSON
-// endpoints), and any request a browser marks as something other than a
-// navigation (a fetch, an image, a script), get a bare 401 instead. A
-// redirect is no use to them, and each would start a sign-in of its own,
-// overwriting the login cookie of the navigation that is actually signing
-// in.
+// rest; an account outside every allowed group gets a 403. Only navigations
+// are redirected to dex: paths in api (JSON endpoints), and any request a
+// browser marks as something other than a navigation (a fetch, an image, a
+// script), get a bare 401 instead. A redirect is no use to them, and each
+// would start a sign-in of its own, overwriting the login cookie of the
+// navigation that is actually signing in.
 func (a *Authenticator) Require(next http.Handler, api func(path string) bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s, ok := a.session(r); ok {
@@ -230,7 +254,19 @@ func (a *Authenticator) Require(next http.Handler, api func(path string) bool) h
 			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
-		a.begin(w, r)
+		a.begin(w, r, r.URL.RequestURI())
+	})
+}
+
+// Identify admits every request. One with a valid session whose groups are
+// allowed carries it in its context (see SessionFrom), as under Require; any
+// other is passed on anonymously: no redirect, no 401, no 403.
+func (a *Authenticator) Identify(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s, ok := a.session(r); ok && a.allowed(s.Groups) {
+			r = r.WithContext(context.WithValue(r.Context(), sessionKey{}, s))
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -284,14 +320,20 @@ func (a *Authenticator) grant(groups []string) []string {
 	return out
 }
 
-func (a *Authenticator) begin(w http.ResponseWriter, r *http.Request) {
+// begin starts a sign-in that comes back to ret.
+func (a *Authenticator) begin(w http.ResponseWriter, r *http.Request, ret string) {
+	ret = SafeReturn(ret)
 	oc, _, err := a.provider(r.Context())
 	if err != nil {
 		a.log.ErrorContext(r.Context(), "oidc discovery failed", slog.Any("err", err))
+		again := ret
+		if r.URL.Path == LoginPath {
+			again = LoginURL(ret)
+		}
 		notice(w, r, ui.Notice{
 			Status: http.StatusServiceUnavailable, Title: "Sign-in unavailable",
 			Message: ui.Textf("The identity provider could not be reached. Try again shortly."),
-			Actions: []ui.Action{{Text: "Try again", Href: SafeReturn(r.URL.RequestURI()), Primary: true}},
+			Actions: []ui.Action{{Text: "Try again", Href: again, Primary: true}},
 		})
 		return
 	}
@@ -299,7 +341,7 @@ func (a *Authenticator) begin(w http.ResponseWriter, r *http.Request) {
 		State:    random(),
 		Verifier: oauth2.GenerateVerifier(),
 		Nonce:    random(),
-		Return:   SafeReturn(r.URL.RequestURI()),
+		Return:   ret,
 		Expires:  a.cfg.Now().Add(loginTTL),
 	}
 	if err := a.set(w, loginCookie, CallbackPath, l, loginTTL); err != nil {
@@ -317,7 +359,7 @@ func (a *Authenticator) callback(w http.ResponseWriter, r *http.Request) {
 		signIns.Add(r.Context(), 1, metric.WithAttributes(attribute.String("result", "failed")))
 		n := ui.Notice{
 			Status: status, Title: "Sign-in failed", Message: ui.Textf("%s", msg),
-			Actions: []ui.Action{{Text: "Try again", Href: "/", Primary: true}},
+			Actions: []ui.Action{{Text: "Try again", Href: LoginPath, Primary: true}},
 		}
 		if msg == expired {
 			n.Detail = ui.Textf("A sign-in has %d minutes to come back from the identity provider, "+
@@ -444,8 +486,10 @@ func SafeReturn(s string) string {
 	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || u.Opaque != "" {
 		return "/"
 	}
-	if strings.HasPrefix(u.Path, CallbackPath) || strings.HasPrefix(u.Path, LogoutPath) {
-		return "/"
+	for _, p := range []string{LoginPath, CallbackPath, LogoutPath} {
+		if strings.HasPrefix(u.Path, p) {
+			return "/"
+		}
 	}
 	return s
 }
@@ -464,7 +508,7 @@ const expired = "The sign-in expired or was started in another browser."
 
 type sessionKey struct{}
 
-// SessionFrom returns the session Require admitted the request with.
+// SessionFrom returns the session Require or Identify found on the request.
 func SessionFrom(ctx context.Context) (*Session, bool) {
 	s, ok := ctx.Value(sessionKey{}).(*Session)
 	return s, ok
@@ -476,7 +520,7 @@ func denied(w http.ResponseWriter, r *http.Request, email string, signedIn bool)
 	n := ui.Notice{
 		SignedIn: signedIn, Email: email,
 		Status: http.StatusForbidden, Title: "Access denied",
-		Message: ui.Textf("Your account is not in a group allowed to read this documentation."),
+		Message: ui.Textf("Your account is not in a group allowed to sign in to this documentation."),
 	}
 	if signedIn {
 		n.Actions = []ui.Action{{Text: "Sign out", Href: LogoutPath, Primary: true}}

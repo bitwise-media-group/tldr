@@ -18,6 +18,7 @@ import (
 	"gocloud.dev/blob"
 	"gocloud.dev/blob/memblob"
 
+	"github.com/bitwise-media-group/tldr/internal/auth"
 	"github.com/bitwise-media-group/tldr/internal/publish"
 	"github.com/bitwise-media-group/tldr/internal/site"
 )
@@ -77,6 +78,29 @@ func fixture(t *testing.T) *blob.Bucket {
 
 func newServer(b *blob.Bucket) *Server {
 	return New(Options{Bucket: b, PointerTTL: time.Minute})
+}
+
+// authServer is a server with an Authenticator whose issuer is never
+// contacted (New doesn't, and none of these requests starts a sign-in):
+// Require, or Identify when anonymous.
+func authServer(t *testing.T, b *blob.Bucket, anonymous bool) *Server {
+	t.Helper()
+	a, err := auth.New(auth.Config{
+		Issuer: "https://issuer.invalid", ClientID: "tldr", ClientSecret: "s3cret",
+		ExternalURL: "https://docs.example.com",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return New(Options{Bucket: b, PointerTTL: time.Minute, Auth: a, Anonymous: anonymous})
+}
+
+// modes are a server for every --auth mode.
+func modes(t *testing.T, b *blob.Bucket) map[string]*Server {
+	t.Helper()
+	return map[string]*Server{
+		"required": authServer(t, b, false), "optional": authServer(t, b, true), "none": newServer(b),
+	}
 }
 
 func do(h http.Handler, method, target string, hdr ...string) *httptest.ResponseRecorder {
@@ -262,15 +286,60 @@ func TestConditional(t *testing.T) {
 }
 
 func TestProbes(t *testing.T) {
-	s := newServer(fixture(t))
-	for _, p := range []string{"/_/healthz", "/_/readyz"} {
-		if w := do(s, http.MethodGet, p); w.Code != 200 {
-			t.Errorf("%s: status = %d", p, w.Code)
+	for mode, s := range modes(t, fixture(t)) {
+		for _, p := range []string{"/_/healthz", "/_/readyz"} {
+			if w := do(s, http.MethodGet, p, "Sec-Fetch-Mode", "no-cors"); w.Code != 200 {
+				t.Errorf("%s %s: status = %d", mode, p, w.Code)
+			}
 		}
 	}
 	// without an Authenticator the auth endpoints do not exist
-	if w := do(s, http.MethodGet, "/_/auth/callback"); w.Code != 404 {
-		t.Errorf("callback without auth: status = %d", w.Code)
+	s := newServer(fixture(t))
+	for _, p := range []string{auth.LoginPath + "?return=/", auth.CallbackPath, auth.LogoutPath} {
+		if w := do(s, http.MethodGet, p); w.Code != 404 {
+			t.Errorf("%s without auth: status = %d", p, w.Code)
+		}
+	}
+}
+
+func TestAuthModes(t *testing.T) {
+	b := fixture(t)
+	const signIn = `<a class="tldr-top__out" href="/_/auth/login?return=%2F">Sign in</a>`
+
+	// optional: anyone reads, and the index offers a sign-in back to it
+	opt := authServer(t, b, true)
+	w := do(opt, http.MethodGet, "/")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), signIn) {
+		t.Errorf("optional index: %d, Sign in link present: %v", w.Code, strings.Contains(w.Body.String(), signIn))
+	}
+	if strings.Contains(w.Body.String(), "Sign out") {
+		t.Error("optional index offers an anonymous reader a sign-out")
+	}
+	w = do(opt, http.MethodGet, "/nosuchsite/")
+	if w.Code != 404 || !strings.Contains(w.Body.String(), "return=%2Fnosuchsite%2F") {
+		t.Errorf("optional 404: %d, want a sign-in back to the page", w.Code)
+	}
+	for _, p := range []string{"/docs/", "/_/sites.json", "/_/sites/docs/deploys.json"} {
+		if w := do(opt, http.MethodGet, p, "Sec-Fetch-Mode", "cors"); w.Code != 200 {
+			t.Errorf("optional %s: status = %d, want an anonymous 200", p, w.Code)
+		}
+	}
+	if w := do(opt, http.MethodGet, "/docs/"); w.Header().Get("Cache-Control") != "private, no-cache" {
+		t.Errorf("optional site page: Cache-Control %q", w.Header().Get("Cache-Control"))
+	}
+
+	// none: anyone reads, and there is nothing to sign in or out of
+	w = do(newServer(b), http.MethodGet, "/")
+	if w.Code != 200 || strings.Contains(w.Body.String(), "Sign in") || strings.Contains(w.Body.String(), "Sign out") {
+		t.Errorf("none index: %d, with a sign-in or sign-out link", w.Code)
+	}
+
+	// required: nothing without a session, and a fetch gets a bare 401
+	req := authServer(t, b, false)
+	for _, p := range []string{"/", "/docs/", "/_/sites.json"} {
+		if w := do(req, http.MethodGet, p, "Sec-Fetch-Mode", "cors"); w.Code != http.StatusUnauthorized {
+			t.Errorf("required %s fetch: status = %d, want 401", p, w.Code)
+		}
 	}
 }
 

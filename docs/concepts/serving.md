@@ -50,9 +50,11 @@ unpublished.
 - **ETag** and **Last-Modified** pass through from the bucket; a gzipped response's ETag gains `-gzip` (`"abc"` becomes
   `"abc-gzip"`), since it names a different representation. `If-None-Match` (or `If-Modified-Since` without it)
   answers 304.
-- **Cache-Control** is always `private`, since every page sits behind a login. HTML is `no-cache`, so a publish shows on
-  the next navigation. Fingerprinted assets (`bundle.1a2b3c4d.min.js`) are cached for a year as `immutable`. Anything
-  else is cached for five minutes.
+- **Cache-Control** is always `private`, so no shared cache keeps a copy: in `required` mode every page sits behind a
+  sign-in, in `optional` mode the pages tldr draws differ by reader, and in `none` mode a shared cache would serve pages
+  past the network boundary that decides who reads. HTML is `no-cache`, so a publish shows on the next navigation.
+  Fingerprinted assets (`bundle.1a2b3c4d.min.js`) are cached for a year as `immutable`. Anything else is cached for five
+  minutes.
 - **Security headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
   `Content-Security-Policy: frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`.
 
@@ -72,7 +74,19 @@ bucket, at one call (its attributes) per request rather than two. The least rece
 
 ## Sign-in
 
-Everything except `/_/healthz`, `/_/readyz` and the two auth endpoints needs a session.
+`--auth` (the chart's `server.auth.mode`) decides who can read:
+
+| Mode                 | Who reads                             | Sign-in                                                                     |
+| -------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| `required` (default) | signed-in users in `--allowed-groups` | every page needs one                                                        |
+| `optional`           | anyone                                | offered from the index's header; `--allowed-groups` decides who may sign in |
+| `none`               | anyone who can reach the server       | none: no OIDC client, no session                                            |
+
+`/_/healthz`, `/_/readyz` and the auth endpoints under `/_/auth/` never need a session.
+
+### Required
+
+Every other path needs a session.
 
 1. A request without one is redirected to the OIDC provider: the authorization code flow with PKCE, a `state` and a
    `nonce`. These ride in a short-lived sealed cookie scoped to `/_/auth/callback`. Only navigations start a sign-in:
@@ -80,22 +94,46 @@ Everything except `/_/healthz`, `/_/readyz` and the two auth endpoints needs a s
    an image, a script), gets a 401. Otherwise each would start a sign-in of its own and overwrite the login cookie of
    the navigation that is signing in.
 2. The provider returns to `/_/auth/callback`. The server checks the state, redeems the code with the PKCE verifier,
-   verifies the ID token and its nonce, and checks its `groups` claim against `--allowed-groups`.
+   verifies the ID token and its nonce, and checks its `groups` claim against `--allowed-groups`. An account outside
+   every allowed group gets an "Access denied" page and no session.
 3. The session is an AES-GCM sealed cookie (`HttpOnly`, `Secure`, `SameSite=Lax`) carrying `sub`, `email`, the allowed
    groups the user holds and an expiry. The sealing key is derived with HKDF from the OIDC client secret, so every
    replica shares it with no extra Secret, and rotating the client secret signs everyone out.
 4. After `--session-ttl` (an hour) the next request signs in again. The provider's own session makes that silent.
 
-The return path is checked before every redirect: only same-origin paths survive, so `//evil.example.com` and
-`https://…` become `/`. `/_/auth/logout` clears the session.
+### Optional
 
-The server reads the OIDC client from three files in `--oidc-dir` (`/etc/tldr/oidc`): `issuer`, `clientID` and
-`clientSecret`. The chart mounts them from a Secret: the one dex-client-controller writes for the chart's `DexClient`,
-or your own (`server.oidc.secretName`). It requests the `openid`, `email`, `profile` and `groups` scopes, and the
-redirect URI is `--external-url` plus `/_/auth/callback`. An empty `--allowed-groups` admits every user the provider
-signs in.
+Anyone reads every page, and nothing redirects to the provider on its own. The header of the pages tldr draws itself
+(the index and its notices, such as a 404) has a **Sign in** link to `/_/auth/login?return=<this page>`, which runs the
+same flow as above and comes back to the page it started on. A reader who is already signed in goes straight back. A
+site's own pages have no tldr header, so a reader signs in from the index.
 
-There is no unauthenticated mode in a cluster: without a readable client, `tldr serve` exits.
+`--allowed-groups` decides who may sign in, not who may read: an account outside every allowed group gets the "Access
+denied" page at the callback, and goes on reading without a session. A session that the allow-list no longer admits
+reads anonymously too. Today a session changes only the header, which shows the reader's email; it is the groundwork for
+admin actions that will need to know who is asking.
+
+### None
+
+There is no sign-in at all: no OIDC client is read (`--oidc-dir` is ignored), the `/_/auth/` endpoints are 404, and
+anyone who can reach the server reads every site. The server logs a warning saying so when it starts. `--allowed-groups`
+is refused, since nothing would check it, and the chart refuses `dexClient.enabled` and `server.allowedGroups` alongside
+it.
+
+Use it only where the network already decides who can connect: a zero-trust proxy that authenticates every request
+before it reaches tldr, or a network only readers can reach. Anything that can reach the Service reads everything, pods
+in the cluster included.
+
+### Redirects and the client
+
+The return path is checked before every redirect: only same-origin paths outside `/_/auth/` survive, so
+`//evil.example.com`, `https://…` and `/_/auth/logout` become `/`. `/_/auth/logout` clears the session.
+
+In `required` and `optional` modes the server reads the OIDC client from three files in `--oidc-dir` (`/etc/tldr/oidc`):
+`issuer`, `clientID` and `clientSecret`, and exits when it can't. The chart mounts them from a Secret: the one
+dex-client-controller writes for the chart's `DexClient`, or your own (`server.oidc.secretName`). It requests the
+`openid`, `email`, `profile` and `groups` scopes, and the redirect URI is `--external-url` plus `/_/auth/callback`. An
+empty `--allowed-groups` admits every user the provider signs in.
 
 ## Local runs
 
@@ -103,5 +141,5 @@ There is no unauthenticated mode in a cluster: without a readable client, `tldr 
 tldr serve --bucket "file://$PWD/.build/bucket" --insecure-no-auth --listen 127.0.0.1:8080
 ```
 
-`--insecure-no-auth` is for development only. The server refuses it on anything but a loopback listener. Every flag is
-in the [CLI reference](../reference/cli.md#tldr-serve).
+`--insecure-no-auth` is `--auth=none` for development: it needs no `--external-url`, and the server refuses it on
+anything but a loopback listener. Every flag is in the [CLI reference](../reference/cli.md#tldr-serve).

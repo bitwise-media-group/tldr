@@ -75,3 +75,27 @@ func TestRenderIndex(t *testing.T) {
 		t.Errorf("Cache-Control = %q", w.Header().Get("Cache-Control"))
 	}
 }
+
+func TestSignInLink(t *testing.T) {
+	const link = `<a class="tldr-top__out" href="/_/auth/login?return=%2Fdocs%2F">Sign in</a>`
+	render := func(c Chrome) string {
+		w := httptest.NewRecorder()
+		RenderNotice(w, httptest.NewRequest(http.MethodGet, "/docs/x", nil), Notice{
+			Chrome: c, Status: http.StatusNotFound, Title: "Not found",
+		})
+		return w.Body.String()
+	}
+	anon := render(Chrome{Host: "docs.example.com", SignIn: "/_/auth/login?return=%2Fdocs%2F", Reader: true})
+	if !strings.Contains(anon, link) || strings.Contains(anon, "Sign out") {
+		t.Errorf("anonymous reader: want the Sign in link alone, got\n%s", anon)
+	}
+	// a signed-in reader is offered a sign-out, never both
+	in := render(Chrome{Host: "docs.example.com", SignedIn: true, Email: "a@example.com", SignIn: "/_/auth/login"})
+	if strings.Contains(in, "Sign in") || !strings.Contains(in, "Sign out") {
+		t.Error("signed-in reader: want Sign out alone")
+	}
+	if none := render(Chrome{Host: "docs.example.com"}); strings.Contains(none, "Sign in") ||
+		strings.Contains(none, "Sign out") {
+		t.Error("no sign-in: want neither link")
+	}
+}

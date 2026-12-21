@@ -32,6 +32,11 @@ annotate them with `eks.amazonaws.com/role-arn` for IRSA. The annotations go in 
 
 ### An OIDC client
 
+Readers sign in through an OIDC provider unless you set `server.auth.mode: none`, which serves every site to anyone who
+can reach it, with no client and no sign-in: only for a deployment where network access already controls who can
+connect, such as one behind a zero-trust proxy. With `optional`, anyone reads and signing in is offered. See
+[Sign-in](../concepts/serving.md#sign-in).
+
 Its redirect URI is `<server.externalURL>/_/auth/callback`. tldr requests the `openid`, `email`, `profile` and `groups`
 scopes, and `server.allowedGroups` matches the ID token's `groups` claim. The server reads the client from a Secret with
 three keys, `issuer`, `clientID` and `clientSecret`:
@@ -87,7 +92,8 @@ in [Helm chart values](../reference/helm-values.md).
 Cloud-specific extras:
 
 - **GKE Gateway**: set `gke.healthCheckPolicy.enabled=true`. The load balancer's default health check is `GET /`, which
-  tldr answers with a sign-in redirect, so every endpoint would look unhealthy; the policy points it at `/_/readyz`.
+  tldr answers with a sign-in redirect (in the default `required` mode), so every endpoint would look unhealthy; the
+  policy points it at `/_/readyz`.
 - **Cilium**: set `cilium.networkPolicy.enabled=true` to admit the cluster's Cilium ingress (Gateway or Ingress) to the
   server pods on port 8080.
 
@@ -99,7 +105,8 @@ kubectl -n tldr get deploy,svc,cronjob,httproute
 curl -fsS https://docs.example.com/_/healthz
 ```
 
-`https://docs.example.com/` then asks you to sign in, and lists nothing until the first publish.
+`https://docs.example.com/` then asks you to sign in (with `server.auth.mode: required`, the default), and lists nothing
+until the first publish.
 
 ## Verify the chart before installing
 

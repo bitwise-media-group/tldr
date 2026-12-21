@@ -2,7 +2,8 @@
 
 **tldr** is a private documentation host. It replaces GitHub Pages for sites that shouldn't be public: the same
 path-based layout, `/<site>/` per project, but served from a GCS or S3 bucket on your own cluster, behind an OIDC
-sign-in, with an index of every site generated at `/`.
+sign-in, with an index of every site generated at `/`. Anonymous reading is an option: where the network already decides
+who can connect, readers can browse without signing in.
 
 It is one Go binary, `tldr`, with a subcommand for each role:
 
@@ -29,7 +30,7 @@ It is one Go binary, `tldr`, with a subcommand for each role:
   or serves `a/b.html`; a missing page serves the site's own `404.html`. Sites built for `/<repo>/` on GitHub Pages
   serve unchanged.
 - **One sign-in.** Any OIDC provider, dex included. A session lasts an hour, and the provider's own session makes the
-  next sign-in silent.
+  next sign-in silent. Or none: `server.auth.mode` can open reading to anyone and keep sign-in optional, or drop it.
 
 ## What a publisher gets
 

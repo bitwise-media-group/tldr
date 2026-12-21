@@ -6,7 +6,7 @@ package ui
 // Fuzzing the strings tldr's pages show that it doesn't control: a site's
 // title, description and repository URL (site.json, written by whoever can
 // publish), the Host header, the email the identity provider returns, and
-// the path a reader asked for. Whatever they hold, a page must keep the
+// the path a reader asked for (which the Sign in link carries back). Whatever they hold, a page must keep the
 // structure its template gives it (no injected element or attribute) and no
 // link may run script.
 //
@@ -83,12 +83,18 @@ func benign(v string) string {
 	return "x"
 }
 
-func renderIndex(title, desc, repo, host, email string) []byte {
+// chrome is a fuzzed page's header: signed in as email, or, with a signIn
+// link, an anonymous reader offered one.
+func chrome(host, email, signIn string) Chrome {
+	return Chrome{Host: host, SignedIn: signIn == "", Email: email, SignIn: signIn, Bucket: "gs://b", Reader: true}
+}
+
+func renderIndex(title, desc, repo, host, email, signIn string) []byte {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	now := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
 	RenderIndex(w, r, Index{
-		Host: host, SignedIn: true, Email: email, Bucket: "gs://b", Reader: true,
+		Chrome: chrome(host, email, signIn),
 		Sites: []Site{{Name: "docs", Title: title, Description: desc, RepoURL: repo, Path: "/docs/",
 			Deploy: "20260101000000-abc1234", Updated: now.Add(-time.Hour)}},
 		Now: now,
@@ -98,30 +104,32 @@ func renderIndex(title, desc, repo, host, email string) []byte {
 
 func FuzzRenderIndex(f *testing.F) {
 	for i, s := range xssSeeds {
-		f.Add(s, xssSeeds[(i+1)%len(xssSeeds)], xssSeeds[(i+4)%len(xssSeeds)], "docs.example.com", "u@example.com")
+		f.Add(s, xssSeeds[(i+1)%len(xssSeeds)], xssSeeds[(i+4)%len(xssSeeds)], "docs.example.com", "u@example.com",
+			xssSeeds[(i+5)%len(xssSeeds)])
 	}
-	f.Fuzz(func(t *testing.T, title, desc, repo, host, email string) {
-		got := renderIndex(title, desc, repo, host, email)
+	f.Fuzz(func(t *testing.T, title, desc, repo, host, email, signIn string) {
+		got := renderIndex(title, desc, repo, host, email, signIn)
 		gotTags, hrefs := shape(t, got)
 		// An empty title files under "#" rather than a letter: same shape.
-		wantTags, fixed := shape(t, renderIndex(benign(title), benign(desc), benign(repo), benign(host), benign(email)))
+		wantTags, fixed := shape(t, renderIndex(benign(title), benign(desc), benign(repo), benign(host), benign(email),
+			benign(signIn)))
 		if !slices.Equal(gotTags, wantTags) {
-			t.Fatalf("title %q desc %q repo %q host %q email %q changed the page's structure:\n%s",
-				title, desc, repo, host, email, diff(gotTags, wantTags))
+			t.Fatalf("title %q desc %q repo %q host %q email %q sign-in %q changed the page's structure:\n%s",
+				title, desc, repo, host, email, signIn, diff(gotTags, wantTags))
 		}
 		for _, h := range hrefs {
 			if scriptable(h) && !slices.Contains(fixed, h) {
-				t.Fatalf("repo %q rendered a scriptable link %q", repo, h)
+				t.Fatalf("repo %q or sign-in %q rendered a scriptable link %q", repo, signIn, h)
 			}
 		}
 	})
 }
 
-func renderNotice(path, miss, arg, host, email string) []byte {
+func renderNotice(path, miss, arg, host, email, signIn string) []byte {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	RenderNotice(w, r, Notice{
-		Host: host, SignedIn: true, Email: email,
+		Chrome: chrome(host, email, signIn),
 		Status: http.StatusNotFound, Path: path, Miss: miss, Title: "No site is called " + arg,
 		Message: Textf("Did you mean %s? %s", Link("/"+arg+"/", arg), arg),
 		Detail:  Textf("Signed in as %s.", Code(email)),
@@ -132,10 +140,11 @@ func renderNotice(path, miss, arg, host, email string) []byte {
 
 func FuzzRenderNotice(f *testing.F) {
 	for i, s := range xssSeeds {
-		f.Add(s+"/a/", xssSeeds[(i+2)%len(xssSeeds)], s, "docs.example.com", xssSeeds[(i+3)%len(xssSeeds)])
+		f.Add(s+"/a/", xssSeeds[(i+2)%len(xssSeeds)], s, "docs.example.com", xssSeeds[(i+3)%len(xssSeeds)],
+			xssSeeds[(i+6)%len(xssSeeds)])
 	}
-	f.Fuzz(func(t *testing.T, path, miss, arg, host, email string) {
-		got := renderNotice(path, miss, arg, host, email)
+	f.Fuzz(func(t *testing.T, path, miss, arg, host, email, signIn string) {
+		got := renderNotice(path, miss, arg, host, email, signIn)
 		gotTags, hrefs := shape(t, got)
 		// Slashes adds a <wbr> per slash: the benign path keeps them.
 		keep := func(v string) string {
@@ -146,14 +155,15 @@ func FuzzRenderNotice(f *testing.F) {
 				return 'x'
 			}, v)
 		}
-		wantTags, fixed := shape(t, renderNotice(keep(path), keep(miss), benign(arg), benign(host), benign(email)))
+		wantTags, fixed := shape(t, renderNotice(keep(path), keep(miss), benign(arg), benign(host), benign(email),
+			benign(signIn)))
 		if !slices.Equal(gotTags, wantTags) {
-			t.Fatalf("path %q miss %q arg %q host %q email %q changed the page's structure:\n%s",
-				path, miss, arg, host, email, diff(gotTags, wantTags))
+			t.Fatalf("path %q miss %q arg %q host %q email %q sign-in %q changed the page's structure:\n%s",
+				path, miss, arg, host, email, signIn, diff(gotTags, wantTags))
 		}
 		for _, h := range hrefs {
 			if scriptable(h) && !slices.Contains(fixed, h) {
-				t.Fatalf("arg %q rendered a scriptable link %q", arg, h)
+				t.Fatalf("arg %q or sign-in %q rendered a scriptable link %q", arg, signIn, h)
 			}
 		}
 	})
