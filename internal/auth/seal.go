@@ -61,9 +61,12 @@ func (s *sealer) seal(name string, v any) (string, error) {
 var errTampered = errors.New("cookie failed authentication")
 
 // open reverses seal; any tampering, truncation or a cookie sealed under a
-// different name or key fails with errTampered.
+// different name or key fails with errTampered. The decoding is strict, so a
+// sealed value opens under exactly one spelling: base64's last character
+// otherwise has unused bits that could be flipped without changing the bytes
+// (found by FuzzSessionCookie).
 func (s *sealer) open(name, value string, v any) error {
-	raw, err := base64.RawURLEncoding.DecodeString(value)
+	raw, err := base64.RawURLEncoding.Strict().DecodeString(value)
 	if err != nil || len(raw) < s.aead.NonceSize() {
 		return errTampered
 	}
