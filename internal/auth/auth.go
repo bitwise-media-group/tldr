@@ -211,7 +211,10 @@ func LoginURL(ret string) string {
 func (a *Authenticator) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case LoginPath:
-		ret := SafeReturn(r.URL.Query().Get("return"))
+		ret := "/" // SafeReturn, spelled out so the redirect below sits behind the isLocalURL guard
+		if q := r.URL.Query().Get("return"); isLocalURL(q) {
+			ret = q
+		}
 		if s, ok := a.session(r); ok && a.allowed(s.Groups) {
 			w.Header().Set("Cache-Control", "no-store")
 			http.Redirect(w, r, ret, http.StatusFound)
@@ -467,31 +470,45 @@ func (a *Authenticator) clear(w http.ResponseWriter, name, path string) {
 	})
 }
 
-// SafeReturn returns s if it is a same-origin path (with an optional
-// query), and "/" otherwise: no scheme, no host, no protocol-relative "//"
-// or "/\" that a browser would read as another origin, no control bytes.
+// SafeReturn returns s if it is a same-origin path (see isLocalURL), and "/"
+// otherwise.
 func SafeReturn(s string) string {
+	// The check is a boolean guard around the only return of s, the shape
+	// CodeQL's go/unvalidated-url-redirection recognizes as a sanitizer
+	// (by the name isLocalURL), so every redirect through SafeReturn is
+	// known to be safe.
+	if isLocalURL(s) {
+		return s
+	}
+	return "/"
+}
+
+// isLocalURL reports whether s is a same-origin path (with an optional
+// query) outside the auth endpoints: no scheme, no host, no
+// protocol-relative "//" or "/\" that a browser would read as another
+// origin, no control bytes.
+func isLocalURL(s string) bool {
 	if s == "" || s[0] != '/' || len(s) > 2048 {
-		return "/"
+		return false
 	}
 	if strings.HasPrefix(s, "//") || strings.HasPrefix(s, "/\\") {
-		return "/"
+		return false
 	}
 	for _, c := range s {
 		if c < 0x20 || c == 0x7f || c == '\\' {
-			return "/"
+			return false
 		}
 	}
 	u, err := url.Parse(s)
 	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || u.Opaque != "" {
-		return "/"
+		return false
 	}
 	for _, p := range []string{LoginPath, CallbackPath, LogoutPath} {
 		if strings.HasPrefix(u.Path, p) {
-			return "/"
+			return false
 		}
 	}
-	return s
+	return true
 }
 
 func random() string {
