@@ -146,6 +146,55 @@ actions = ["accept", "reject", "manage"]
 analytics = "Google Analytics"
 github = "GitHub"
 
+# Plugins. Zensical implements these natively (no extra Python packages);
+# each is enabled by its table being present. Their caches live under
+# .cache/plugin/ (gitignored).
+# https://zensical.org/docs/setup/
+
+# /llms.txt, an index of the docs for LLM tooling (https://llmstxt.org), with
+# a Markdown copy of each page it links. It lists only the pages named in its
+# sections, so they mirror the nav above, in nav order (a glob would list
+# them alphabetically): a page added to the nav is added here too. The home
+# page is overrides/home.html, with no prose to export.
+[project.plugins.llmstxt.sections]
+"Getting started" = [
+  "getting-started/index.md",
+  "getting-started/install.md",
+  "getting-started/helm.md",
+  "getting-started/publish.md",
+]
+"How it works" = [
+  "concepts/serving.md",
+  "concepts/publishing.md",
+  "concepts/observability.md",
+  "concepts/capacity.md",
+  "concepts/releases.md",
+]
+"Reference" = [
+  "reference/cli.md",
+  "reference/helm-values.md",
+  "reference/tasks.md",
+  "reference/docs.md",
+]
+
+# Downloads external assets (the Google Fonts above, the analytics script) at
+# build time and serves them from the site, so pages make no third-party
+# requests before the visitor gives consent. The plugin also follows the URLs
+# inside each downloaded script: the theme's lightbox (glightbox) references
+# the plyr video player, which leads to Vimeo's player and Google's ad SDK.
+# The docs have no video, so plyr is left out of the crawl.
+[project.plugins.privacy]
+assets_exclude = ["cdn.plyr.io/*"]
+
+# Renders a social card (Open Graph / Twitter image) for every page from its
+# title and description, and adds the matching <meta> tags.
+[project.plugins.social]
+
+# Minifies the JavaScript and CSS inlined in each page's <script> and <style>.
+[project.plugins.minify]
+minify_inline_js = true
+minify_inline_css = true
+
 # Markdown extensions. Declaring this section replaces Zensical's built-in
 # defaults wholesale, so the block below mirrors them verbatim and adds
 # pymdownx.snippets, which lets pages include other files with the
