@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -186,7 +187,34 @@ func upload(ctx context.Context, b *blob.Bucket, file, key string) (int64, error
 type Project struct {
 	SiteName        string `toml:"site_name"`
 	SiteDescription string `toml:"site_description"`
+	SiteURL         string `toml:"site_url"`
 	RepoURL         string `toml:"repo_url"`
+	RepoName        string `toml:"repo_name"`
+}
+
+// DefaultSite derives a site name from the project: the lowercased last path
+// segment of the first of site_url, repo_url and repo_name that gives a valid
+// one. A key that is empty or gives an invalid name (a site_url served at the
+// root, say) falls through to the next.
+func (p Project) DefaultSite() (string, error) {
+	for _, s := range []string{p.SiteURL, p.RepoURL, p.RepoName} {
+		if name := lastSegment(s); name != "" && site.ValidName(name) == nil {
+			return name, nil
+		}
+	}
+	return "", errors.New("no valid site name in site_url, repo_url or repo_name")
+}
+
+// lastSegment returns the lowercased last path segment of s, a URL, an
+// scp-style git remote (git@host:owner/repo.git) or an owner/repo name,
+// without a trailing .git.
+func lastSegment(s string) string {
+	if u, err := url.Parse(s); err == nil && u.Host != "" {
+		s = u.Path
+	}
+	s = strings.TrimRight(s, "/")
+	s = s[strings.LastIndexAny(s, "/:")+1:]
+	return strings.ToLower(strings.TrimSuffix(s, ".git"))
 }
 
 // ReadProject reads the [project] table of a zensical.toml. A missing file is

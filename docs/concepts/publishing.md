@@ -13,11 +13,13 @@ that changes: it names the live deploy and carries what the index shows.
 ## Publishing
 
 ```sh
-tldr publish --bucket <url> --site <name> --dir site [--title … --description … --repo-url … --commit …]
+tldr publish --bucket <url> [--site <name>] --dir site [--title … --description … --repo-url … --commit …]
 ```
 
-1. The command reads `site_name`, `site_description` and `repo_url` from `./zensical.toml` (`--config`) as the defaults
-   for `--title`, `--description` and `--repo-url`. `--commit` defaults to `$GITHUB_SHA`, or `local`.
+1. The command reads the `[project]` table of `./zensical.toml` (`--config`) for its defaults: `--site` is the
+   lowercased last path segment of `site_url`, `repo_url` or `repo_name` (the first that is a valid site name), and
+   `--title`, `--description` and `--repo-url` are `site_name`, `site_description` and `repo_url`. `--commit` defaults
+   to `$GITHUB_SHA`, or `local`.
 2. It uploads every regular file under `--dir` to `sites/<site>/deploys/<new id>/`, 16 at a time, with its Content-Type
    set. Symlinks are skipped, never followed.
 3. Only then does it write `sites/<site>/site.json`.

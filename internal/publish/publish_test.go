@@ -82,14 +82,58 @@ func TestReadProject(t *testing.T) {
 	_ = os.WriteFile(f, []byte(`[project]
 site_name = "github-arc-app-manifests"
 site_description = "Runners."
+site_url = "https://oss.bitwisemedia.uk/github-arc-app-manifests/"
 repo_url = "https://github.com/bitwise-media-group/github-arc-app-manifests"
+repo_name = "bitwise-media-group/github-arc-app-manifests"
 nav = [{ "Home" = "index.md" }]
 `), 0o644)
 	p, err := ReadProject(f)
-	if err != nil || p.SiteName != "github-arc-app-manifests" || p.SiteDescription != "Runners." || p.RepoURL == "" {
+	if err != nil || p.SiteName != "github-arc-app-manifests" || p.SiteDescription != "Runners." || p.RepoURL == "" ||
+		p.SiteURL != "https://oss.bitwisemedia.uk/github-arc-app-manifests/" ||
+		p.RepoName != "bitwise-media-group/github-arc-app-manifests" {
 		t.Errorf("ReadProject = %+v, %v", p, err)
 	}
 	if p, err := ReadProject(filepath.Join(t.TempDir(), "none.toml")); err != nil || p != (Project{}) {
 		t.Errorf("missing file = %+v, %v", p, err)
+	}
+}
+
+func TestDefaultSite(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		p    Project
+		want string // "" means an error
+	}{
+		{"site_url first", Project{
+			SiteURL: "https://docs.example.com/a/", RepoURL: "https://github.com/acme/b", RepoName: "acme/c",
+		}, "a"},
+		{"repo_url before repo_name", Project{RepoURL: "https://github.com/acme/b", RepoName: "acme/c"}, "b"},
+		{"repo_name", Project{RepoName: "bitwise-media-group/tldr"}, "tldr"},
+		{"trailing slash", Project{SiteURL: "https://docs.example.com/my-repo/"}, "my-repo"},
+		{"repo_url", Project{RepoURL: "https://github.com/bitwise-media-group/tldr"}, "tldr"},
+		{"empty path falls through", Project{
+			SiteURL: "https://docs.example.com/", RepoURL: "https://github.com/acme/b",
+		}, "b"},
+		{"uppercase", Project{RepoURL: "https://github.com/acme/MyRepo"}, "myrepo"},
+		{".git suffix", Project{RepoURL: "https://github.com/acme/x.git"}, "x"},
+		{"scp-style remote", Project{RepoURL: "git@github.com:acme/x.git"}, "x"},
+		{"invalid falls through", Project{SiteURL: "https://docs.example.com/_x/", RepoName: "acme/ok"}, "ok"},
+		{"nothing set", Project{}, ""},
+		{"every key invalid", Project{
+			SiteURL: "https://docs.example.com/", RepoURL: "https://github.com/acme/_x", RepoName: "acme/-y",
+		}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := tc.p.DefaultSite()
+			if tc.want == "" {
+				if err == nil {
+					t.Errorf("DefaultSite() = %q, want an error", got)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Errorf("DefaultSite() = %q, %v, want %q", got, err, tc.want)
+			}
+		})
 	}
 }

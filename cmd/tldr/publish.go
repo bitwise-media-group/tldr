@@ -24,16 +24,22 @@ func publishCmd() *cobra.Command {
 is a single write of sites/<site>/site.json after every file is uploaded, so
 readers never see a half-published site.
 
---title, --description and --repo-url default to site_name, site_description
-and repo_url in --config (./zensical.toml). --commit names the deploy and
-defaults to $GITHUB_SHA.`,
-		Example: `  tldr publish --bucket gs://ci-tldr --site my-repo --dir site`,
+--site defaults to the last path segment of site_url, repo_url or repo_name in
+--config (./zensical.toml), lowercased; --title, --description and --repo-url
+default to its site_name, site_description and repo_url. --commit names the
+deploy and defaults to $GITHUB_SHA.`,
+		Example: `  tldr publish --bucket gs://ci-tldr --dir site`,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			project, err := publish.ReadProject(configFile)
 			if err != nil {
 				return err
+			}
+			if o.Site == "" {
+				if o.Site, err = project.DefaultSite(); err != nil {
+					return fmt.Errorf("--site is required: %s: %w", configFile, err)
+				}
 			}
 			if o.Title == "" {
 				o.Title = project.SiteName
@@ -64,15 +70,16 @@ defaults to $GITHUB_SHA.`,
 	}
 	f := cmd.Flags()
 	f.StringVar(&bucketURL, "bucket", "", "bucket URL: gs://<bucket>, s3://<bucket>?region=<region>, file:///<dir>")
-	f.StringVar(&o.Site, "site", "", "site name, served at /<site>/ (^[a-z0-9][a-z0-9._-]{0,99}$)")
+	f.StringVar(&o.Site, "site", "", "site name, served at /<site>/ (^[a-z0-9][a-z0-9._-]{0,99}$; "+
+		"default: last path segment of site_url, repo_url or repo_name)")
 	f.StringVar(&o.Dir, "dir", "site", "the built site's directory")
-	f.StringVar(&configFile, "config", "zensical.toml", "zensical.toml to read the title, description and repo URL from")
+	f.StringVar(&configFile, "config", "zensical.toml",
+		"zensical.toml to read the site, title, description and repo URL from")
 	f.StringVar(&o.Title, "title", "", "the index title (default: site_name)")
 	f.StringVar(&o.Description, "description", "", "the index description (default: site_description)")
 	f.StringVar(&o.RepoURL, "repo-url", "", "the source repository URL (default: repo_url)")
 	f.StringVar(&o.Commit, "commit", "", "the commit the site was built from (default: $GITHUB_SHA)")
 	f.IntVar(&o.Parallel, "parallel", 16, "concurrent uploads")
 	_ = cmd.MarkFlagRequired("bucket")
-	_ = cmd.MarkFlagRequired("site")
 	return cmd
 }

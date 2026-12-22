@@ -5,7 +5,7 @@ credentials that can write to the bucket:
 
 ```sh
 zensical build   # or mkdocs build, hugo, …: --dir is the built tree
-tldr publish --bucket gs://my-docs --site my-repo --dir site
+tldr publish --bucket gs://my-docs --dir site
 ```
 
 ```text
@@ -16,9 +16,10 @@ The site is on the index, at `https://docs.example.com/my-repo/`, within the ser
 
 ## What goes on the index
 
-`--title`, `--description` and `--repo-url` default to `site_name`, `site_description` and `repo_url` in the `[project]`
-table of `./zensical.toml` (`--config` names another file; a missing one is fine). Any other generator, or any override,
-passes them as flags:
+`--site` defaults to the lowercased last path segment of `site_url`, `repo_url` or `repo_name` (the first that is a
+valid site name), and `--title`, `--description` and `--repo-url` default to `site_name`, `site_description` and
+`repo_url`, all from the `[project]` table of `./zensical.toml` (`--config` names another file; a missing one is fine,
+but then `--site` is required). Any other generator, or any override, passes them as flags:
 
 ```sh
 tldr publish --bucket gs://my-docs --site my-repo --dir public \
@@ -61,7 +62,7 @@ steps:
         --pattern "tldr_${TLDR_VERSION}_linux_amd64.tar.gz" --output - | tar -xz -C "$RUNNER_TEMP" tldr
       echo "$RUNNER_TEMP" >>"$GITHUB_PATH"
   - run: zensical build # however the site is built
-  - run: tldr publish --bucket gs://my-docs --site "${{ github.event.repository.name }}" --dir site
+  - run: tldr publish --bucket gs://my-docs --dir site
 ```
 
 On AWS, swap the auth step for `aws-actions/configure-aws-credentials` with `role-to-assume`, and pass

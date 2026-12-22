@@ -11,4 +11,4 @@ There is no sign-in: anyone who can reach it reads every site.
 
 Publish a built site with the tldr CLI (brew install --cask bitwise-media-group/tap/tldr):
 
-  tldr publish --bucket {{ .Values.bucket }} --site my-repo --dir site
+  tldr publish --bucket {{ .Values.bucket }} --dir site

@@ -48,23 +48,25 @@ Upload `--dir` as a new deploy of `--site`, then point the site at it with a sin
 so readers never see a half-published site. See [Publishing & cleanup](../concepts/publishing.md).
 
 ```sh
-tldr publish --bucket gs://my-docs --site my-repo --dir site
+tldr publish --bucket gs://my-docs --dir site
 ```
 
-| Flag            | Default            | Meaning                                                        |
-| --------------- | ------------------ | -------------------------------------------------------------- |
-| `--bucket`      | required           | the bucket URL                                                 |
-| `--site`        | required           | site name, served at `/<site>/`; `^[a-z0-9][a-z0-9._-]{0,99}$` |
-| `--dir`         | `site`             | the built site's directory                                     |
-| `--config`      | `zensical.toml`    | the file to read the title, description and repo URL from      |
-| `--title`       | `site_name`        | the index title                                                |
-| `--description` | `site_description` | the index description                                          |
-| `--repo-url`    | `repo_url`         | the source repository URL                                      |
-| `--commit`      | `$GITHUB_SHA`      | the commit the site was built from; names the deploy           |
-| `--parallel`    | `16`               | concurrent uploads                                             |
+| Flag            | Default                                                    | Meaning                                                         |
+| --------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| `--bucket`      | required                                                   | the bucket URL                                                  |
+| `--site`        | last path segment of `site_url`, `repo_url` or `repo_name` | site name, served at `/<site>/`; `^[a-z0-9][a-z0-9._-]{0,99}$`  |
+| `--dir`         | `site`                                                     | the built site's directory                                      |
+| `--config`      | `zensical.toml`                                            | the file to read the site, title, description and repo URL from |
+| `--title`       | `site_name`                                                | the index title                                                 |
+| `--description` | `site_description`                                         | the index description                                           |
+| `--repo-url`    | `repo_url`                                                 | the source repository URL                                       |
+| `--commit`      | `$GITHUB_SHA`                                              | the commit the site was built from; names the deploy            |
+| `--parallel`    | `16`                                                       | concurrent uploads                                              |
 
-The defaults for `--title`, `--description` and `--repo-url` come from the `[project]` table of `--config`; a missing
-file leaves them empty.
+The defaults for `--site`, `--title`, `--description` and `--repo-url` come from the `[project]` table of `--config`.
+`--site` takes the lowercased last path segment of the first of `site_url`, `repo_url` and `repo_name` that is a valid
+site name, so `https://docs.example.com/my-repo/` gives `my-repo`. A missing file leaves the others empty; a missing
+file, or no valid name in any of the three, makes `--site` required.
 
 ## `tldr cleanup`
 

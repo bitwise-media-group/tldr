@@ -44,12 +44,13 @@ Then, from a checkout with a built site and credentials that can write to the bu
 
 ```sh
 zensical build   # or any static site generator: --dir is the built tree
-tldr publish --bucket gs://my-docs --site my-repo --dir site
+tldr publish --bucket gs://my-docs --dir site
 ```
 
-`--title`, `--description` and `--repo-url` default to `site_name`, `site_description` and `repo_url` in
-`./zensical.toml`. The site is live at `https://docs.example.com/my-repo/` within 30 seconds. See [Deploy with
-Helm][helm] and [Publish a site][publish] for the details.
+`--site` defaults to the last path segment of `site_url`, `repo_url` or `repo_name`, and `--title`, `--description` and
+`--repo-url` to `site_name`, `site_description` and `repo_url`, all in `./zensical.toml`. The site is live at
+`https://docs.example.com/my-repo/` within 30 seconds. See [Deploy with Helm][helm] and [Publish a site][publish] for
+the details.
 
 ## Verify
 
