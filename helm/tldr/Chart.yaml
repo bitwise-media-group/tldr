@@ -11,8 +11,8 @@ type: application
 # (release-please-config.json extra-files), and an edge build packages the
 # chart with --version/--app-version set to the edge version. The image tag
 # defaults to v<appVersion>.
-version: 0.1.0 # x-release-please-version
-appVersion: "0.1.0" # x-release-please-version
+version: 0.1.1 # x-release-please-version
+appVersion: "0.1.1" # x-release-please-version
 home: https://github.com/bitwise-media-group/tldr
 sources:
   - https://github.com/bitwise-media-group/tldr

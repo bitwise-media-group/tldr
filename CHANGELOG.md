@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/bitwise-media-group/tldr/compare/v0.1.0...v0.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** update module gocloud.dev to v0.51.0 ([#25](https://github.com/bitwise-media-group/tldr/issues/25)) ([c5a754e](https://github.com/bitwise-media-group/tldr/commit/c5a754edf1f808b52ebf27db60cfe352d4b1e078))
+* **publish:** report the failed upload, not context canceled ([6fb12a4](https://github.com/bitwise-media-group/tldr/commit/6fb12a490611b79183e4a7f8498986b3d93d43b5))
+
 ## 0.1.0 (2026-12-22)
 
 
