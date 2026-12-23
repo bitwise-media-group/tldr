@@ -108,15 +108,39 @@ func run(ctx context.Context, opts Options) (*Result, error) {
 	prefix := site.DeployPrefix(opts.Site, id)
 
 	res := &Result{Deploy: id}
+	if res.Files, res.Bytes, err = uploadTree(ctx, opts, prefix); err != nil {
+		return nil, err
+	}
+
+	meta := &site.Meta{
+		Deploy:      id,
+		Title:       opts.Title,
+		Description: opts.Description,
+		RepoURL:     opts.RepoURL,
+		Updated:     now.UTC().Truncate(time.Second),
+	}
+	if err := site.WriteMeta(ctx, opts.Bucket, opts.Site, meta); err != nil {
+		return nil, fmt.Errorf("point %s at %s: %w", opts.Site, id, err)
+	}
+	return res, nil
+}
+
+// uploadTree uploads every regular file under opts.Dir to prefix, returning
+// how many files and bytes it uploaded.
+func uploadTree(ctx context.Context, opts Options, prefix string) (int64, int64, error) {
 	var files, size atomic.Int64
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(opts.Parallel)
-	err = filepath.WalkDir(opts.Dir, func(p string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(opts.Dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if gctx.Err() != nil {
-			return gctx.Err()
+			// An upload failed or ctx is done: stop, and let g.Wait or
+			// ctx.Err below report why, not this walk's bare "context
+			// canceled", which would hide the upload's own error (expired
+			// credentials, say).
+			return filepath.SkipAll
 		}
 		if d.IsDir() || !d.Type().IsRegular() {
 			return nil // symlinks and devices are never part of a built site
@@ -143,22 +167,13 @@ func run(ctx context.Context, opts Options) (*Result, error) {
 	if werr := g.Wait(); werr != nil && err == nil {
 		err = werr
 	}
+	if err == nil {
+		err = ctx.Err() // canceled with no upload in flight: never point at a partial deploy
+	}
 	if err != nil {
-		return nil, err
+		return 0, 0, err
 	}
-	res.Files, res.Bytes = files.Load(), size.Load()
-
-	meta := &site.Meta{
-		Deploy:      id,
-		Title:       opts.Title,
-		Description: opts.Description,
-		RepoURL:     opts.RepoURL,
-		Updated:     now.UTC().Truncate(time.Second),
-	}
-	if err := site.WriteMeta(ctx, opts.Bucket, opts.Site, meta); err != nil {
-		return nil, fmt.Errorf("point %s at %s: %w", opts.Site, id, err)
-	}
-	return res, nil
+	return files.Load(), size.Load(), nil
 }
 
 func upload(ctx context.Context, b *blob.Bucket, file, key string) (int64, error) {

@@ -5,12 +5,16 @@ package publish
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"gocloud.dev/blob"
+	"gocloud.dev/blob/driver"
 	"gocloud.dev/blob/memblob"
+	"gocloud.dev/gcerrors"
 
 	"github.com/bitwise-media-group/tldr/internal/site"
 )
@@ -135,5 +139,38 @@ func TestDefaultSite(t *testing.T) {
 				t.Errorf("DefaultSite() = %q, %v, want %q", got, err, tc.want)
 			}
 		})
+	}
+}
+
+// expired fails every write, as a bucket does when its credentials have
+// expired; the embedded nil Bucket panics on any other call.
+type expired struct{ driver.Bucket }
+
+var errExpired = errors.New("ExpiredToken: the security token included in the request is expired")
+
+func (expired) NewTypedWriter(context.Context, string, string, *driver.WriterOptions) (driver.Writer, error) {
+	return nil, errExpired
+}
+func (expired) ErrorCode(error) gcerrors.ErrorCode { return gcerrors.PermissionDenied }
+func (expired) ErrorAs(error, any) bool            { return false }
+func (expired) Close() error                       { return nil }
+
+// TestRunReportsUploadError checks that a failed upload is what Run reports,
+// not the cancellation it causes in the rest of the publish.
+func TestRunReportsUploadError(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"index.html", "a/1.html", "b/2.html", "c/3.html"} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b := blob.NewBucket(expired{})
+	// One upload at a time: the first fails and cancels the walk before it
+	// reaches the next file.
+	_, err := Run(context.Background(), Options{Bucket: b, Site: "docs", Dir: dir, Parallel: 1})
+	if !errors.Is(err, errExpired) {
+		t.Fatalf("err = %v, want %v", err, errExpired)
 	}
 }
